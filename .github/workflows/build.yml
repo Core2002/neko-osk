@@ -1,0 +1,95 @@
+name: Build
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Linux x86_64 (Arch container)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Read project version
+        id: version
+        run: |
+          version="$(awk -F= '/^VERSION[[:space:]]*=/{gsub(/[[:space:]]/, "", $2); print $2; exit}' neko_osk.pro)"
+          if [ -z "$version" ]; then
+            version="unknown"
+          fi
+          echo "value=$version" >> "$GITHUB_OUTPUT"
+          echo "Neko OSK version: $version"
+
+      - name: Build inside Arch Linux
+        run: |
+          set -euo pipefail
+          artifact_dir="$RUNNER_TEMP/neko-osk-artifact"
+          mkdir -p "$artifact_dir"
+          docker run --rm \
+            --volume "$GITHUB_WORKSPACE:/src:ro" \
+            --volume "$artifact_dir:/artifact" \
+            --workdir /tmp \
+            archlinux:latest \
+            bash -euo pipefail -c '
+              pacman -Syu --noconfirm
+              pacman -S --noconfirm --needed \
+                base-devel \
+                qt6-base \
+                qt6-declarative \
+                qt6-wayland \
+                layer-shell-qt \
+                wayland \
+                qt6-svg
+              mkdir -p /tmp/build
+              cd /tmp/build
+              qmake6 /src/neko_osk.pro
+              make -j"$(nproc)"
+              QT_QPA_PLATFORM=offscreen ./neko-osk --version
+              install -Dm755 neko-osk /artifact/neko-osk
+              cp /src/README.md /src/LICENSE /artifact/
+            '
+
+      - name: Package artifact
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          set -euo pipefail
+          artifact_dir="$RUNNER_TEMP/neko-osk-artifact"
+          cd "$artifact_dir"
+          {
+            echo "version=${VERSION}"
+            echo "commit=${GITHUB_SHA}"
+            echo "ref=${GITHUB_REF}"
+            echo "built=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } > build-info.txt
+          tar -czf "neko-osk-${VERSION}-linux-x86_64.tar.gz" \
+            neko-osk README.md LICENSE build-info.txt
+          sha256sum neko-osk "neko-osk-${VERSION}-linux-x86_64.tar.gz" \
+            > "neko-osk-${VERSION}-linux-x86_64.sha256"
+          cat "neko-osk-${VERSION}-linux-x86_64.sha256"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: neko-osk-${{ steps.version.outputs.value }}-linux-x86_64
+          path: ${{ runner.temp }}/neko-osk-artifact/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30

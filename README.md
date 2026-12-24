@@ -1,5 +1,7 @@
 # Neko 软键盘（Neko OSK）
 
+[![Build](https://github.com/Core2002/neko-osk/actions/workflows/build.yml/badge.svg)](https://github.com/Core2002/neko-osk/actions/workflows/build.yml)
+
 一个面向 **KDE Plasma 6 / Wayland / KWin** 的苹果 Liquid Glass 风格屏幕软键盘。
 它通过 LayerShell 默认停靠在底部任务栏上方，可按住顶部栏拖到其他位置，支持 1/2 尺寸和完整 105 键布局，使用 KWin 的真实背景模糊，不抢目标窗口的输入焦点，
 并把按键作为普通 evdev 键事件送入系统，因此可以与现有的 fcitx5 中文输入法同时工作。
@@ -85,6 +87,15 @@ make -j"$(nproc)"
 ./scripts/uninstall.sh
 ```
 
+## GitHub Actions 自动构建
+
+推送到 `main`、提交 Pull Request、推送 `v*` 标签或在 Actions 页面手动运行工作流时，[build.yml](.github/workflows/build.yml) 会在 Arch Linux 容器内执行 `qmake6` 和 `make`，并上传：
+
+- `neko-osk-<版本>-linux-x86_64`：二进制、`README.md`、`LICENSE`、`build-info.txt`、同名 `.tar.gz` 和 `.sha256`；
+- 构建日志中会在容器内执行 `QT_QPA_PLATFORM=offscreen ./neko-osk --version` 做启动冒烟测试。
+
+在仓库 **Actions → Build → 对应运行记录 → Artifacts** 下载，Artifact 保留 30 天。产物动态链接 Arch Linux 当前的 Qt 6 / LayerShellQt，面向 EndeavourOS / Arch Linux 使用。
+
 ## 停靠、拖动与固定
 
 这个程序不是 Plasma 面板小部件，而是通过 LayerShell 停靠在任务栏上方的窗口：
@@ -156,6 +167,7 @@ NEKO_OSK_AMBIENT_MOTION=1 ./neko-osk
 ## 实现结构
 
 ```
+.github/workflows/build.yml     GitHub Actions：Arch 容器构建并上传产物
 neko_osk.pro                    qmake 工程
 resources.qrc                   QML / 图标资源
 protocols/
