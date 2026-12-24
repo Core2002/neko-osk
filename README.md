@@ -89,12 +89,13 @@ make -j"$(nproc)"
 
 ## GitHub Actions 自动构建
 
-推送到 `main`、提交 Pull Request、推送 `v*` 标签或在 Actions 页面手动运行工作流时，[build.yml](.github/workflows/build.yml) 会在 Arch Linux 容器内执行 `qmake6` 和 `make`，并上传：
+推送到 `main`、提交 Pull Request、推送 `v*` 标签或在 Actions 页面手动运行工作流时，[build.yml](.github/workflows/build.yml) 会在 Arch Linux 容器内执行 `qmake6` 和 `make`。推送 `v*` 标签时还会自动创建 GitHub Release；标签必须等于 `v<项目版本>`（当前为 `v1.1.1`），否则 Release 步骤会失败。
 
-- `neko-osk-<版本>-linux-x86_64`：二进制、`README.md`、`LICENSE`、`build-info.txt`、同名 `.tar.gz` 和 `.sha256`；
+- Actions Artifact `neko-osk-<版本>-linux-x86_64`：二进制、`README.md`、`LICENSE`、`build-info.txt`、同名 `.tar.gz` 和 `.sha256`；
+- GitHub Release 附件：原始二进制 `neko-osk`、`.tar.gz` 和 `.sha256`，Release Notes 由 GitHub 自动生成；
 - 构建日志中会在容器内执行 `QT_QPA_PLATFORM=offscreen ./neko-osk --version` 做启动冒烟测试。
 
-在仓库 **Actions → Build → 对应运行记录 → Artifacts** 下载，Artifact 保留 30 天。产物动态链接 Arch Linux 当前的 Qt 6 / LayerShellQt，面向 EndeavourOS / Arch Linux 使用。
+在仓库 **Actions → Build → 对应运行记录 → Artifacts** 下载，Artifact 保留 30 天；Release 附件长期保留。最新发布见 [Releases](https://github.com/Core2002/neko-osk/releases/latest)。产物动态链接 Arch Linux 当前的 Qt 6 / LayerShellQt，面向 EndeavourOS / Arch Linux 使用。
 
 ## 停靠、拖动与固定
 
