@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#A8EDFF"/>
+      <stop offset="0.42" stop-color="#77B7FF"/>
+      <stop offset="0.78" stop-color="#7E8DFF"/>
+      <stop offset="1" stop-color="#C39BFF"/>
+    </linearGradient>
+    <radialGradient id="pink" cx="0.82" cy="0.86" r="0.75">
+      <stop offset="0" stop-color="#FFB4E6" stop-opacity=".7"/>
+      <stop offset="1" stop-color="#FFB4E6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".8"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="eye" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#273EFF"/>
+      <stop offset="1" stop-color="#8C6CFF"/>
+    </linearGradient>
+    <linearGradient id="face" x1="0" y1="0" x2="0.3" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#EAF4FF"/>
+    </linearGradient>
+  </defs>
+  <rect x="5" y="5" width="118" height="118" rx="31" fill="url(#bg)"/>
+  <rect x="5" y="5" width="118" height="118" rx="31" fill="url(#pink)"/>
+  <path d="M35 12 Q64 0 93 12 Q80 52 64 52 Q48 52 35 12 Z" fill="url(#gloss)" opacity=".55"/>
+  <rect x="6.5" y="6.5" width="115" height="115" rx="29.5" fill="none" stroke="#ffffff" stroke-opacity=".58" stroke-width="2"/>
+  <path d="M38 48 L42 25 Q43 21 47 23 L62 34 Z" fill="#F8FCFF"/>
+  <path d="M90 48 L86 25 Q85 21 81 23 L66 34 Z" fill="#F8FCFF"/>
+  <path d="M43 42 L45 29 L55 36 Z" fill="#FFC0DF"/>
+  <path d="M85 42 L83 29 L73 36 Z" fill="#FFC0DF"/>
+  <rect x="28" y="35" width="72" height="66" rx="28" fill="url(#face)"/>
+  <rect x="46" y="56" width="11" height="16" rx="5.5" fill="url(#eye)"/>
+  <rect x="71" y="56" width="11" height="16" rx="5.5" fill="url(#eye)"/>
+  <circle cx="49.5" cy="60.5" r="2.4" fill="#ffffff" opacity=".92"/>
+  <circle cx="74.5" cy="60.5" r="2.4" fill="#ffffff" opacity=".92"/>
+  <path d="M59 78 Q64 74 69 78 Q64 82 59 78 Z" fill="#FF86B8"/>
+  <rect x="45" y="86" width="38" height="8" rx="4" fill="#5B79FF" opacity=".95"/>
+  <rect x="50" y="88.5" width="7" height="3" rx="1.5" fill="#ffffff" opacity=".85"/>
+  <rect x="60" y="88.5" width="7" height="3" rx="1.5" fill="#ffffff" opacity=".85"/>
+  <rect x="70" y="88.5" width="8" height="3" rx="1.5" fill="#ffffff" opacity=".85"/>
+  <ellipse cx="64" cy="108" rx="34" ry="4" fill="#3D62E8" opacity=".12"/>
+</svg>

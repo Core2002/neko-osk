@@ -1,0 +1,12 @@
+<RCC>
+    <qresource prefix="/">
+        <file>qml/Main.qml</file>
+        <file>qml/GlassKey.qml</file>
+        <file>qml/HeaderButton.qml</file>
+        <file>assets/neko-osk.svg</file>
+        <file>assets/neko-osk-128.png</file>
+        <file>assets/glow-blue.png</file>
+        <file>assets/glow-violet.png</file>
+        <file>assets/glow-mint.png</file>
+    </qresource>
+</RCC>

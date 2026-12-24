@@ -1,0 +1,218 @@
+# Neko 软键盘（Neko OSK）
+
+一个面向 **KDE Plasma 6 / Wayland / KWin** 的苹果 Liquid Glass 风格屏幕软键盘。
+它通过 LayerShell 默认停靠在底部任务栏上方，可按住顶部栏拖到其他位置，支持 1/2 尺寸和完整 105 键布局，使用 KWin 的真实背景模糊，不抢目标窗口的输入焦点，
+并把按键作为普通 evdev 键事件送入系统，因此可以与现有的 fcitx5 中文输入法同时工作。
+
+<p>
+  <img src="docs/preview-light.png" alt="浅色紧凑键盘" width="49%">
+  <img src="docs/preview-dark.png" alt="深色紧凑键盘" width="49%">
+</p>
+<p>
+  <img src="docs/preview-full.png" alt="完整 105 键键盘" width="49%">
+  <img src="docs/preview-half.png" alt="1/2 尺寸紧凑键盘" width="49%">
+</p>
+
+> 预览图：KDE Plasma 6.8.4 / KWin 6.8.4、1366×768、KDE “Next” 壁纸；上排为浅色/深色紧凑键盘，下排为完整键盘与 1/2 尺寸紧凑键盘。
+
+## 功能
+
+- **苹果液态玻璃风格**：真实背景模糊 + 半透明渐变、顶部镜面高光、柔和边缘高光、色散光晕与圆角玻璃键帽。
+- **鼠标操作**：紧凑布局 64 键、完整布局 105 键；全部按键完整显示、不裁切；支持悬停、按下动效与按键提示。
+- **固定在任务栏上方**：LayerShell 顶层面板，启动时自动避开底部 Plasma 任务栏；在停靠状态下读取面板厚度并每 2 秒轮询一次，面板高度变化后会自动重新停靠。
+- **可拖动**：按住顶部栏（按钮以外区域）即可移动键盘，窗口位置会记住并在下次启动时恢复；双击顶部栏或使用托盘菜单可重新停靠到任务栏上方。拖动被限制在屏幕内，且不会覆盖底部任务栏。
+- **紧凑顶部栏**：顶部栏高度从 34 px 收窄到 26 px，并带有点状拖动柄；键盘整体高度也随之缩短。
+- **1/2 尺寸**：顶部栏 `½` 按钮把键盘缩到默认宽度的一半；按键、间隙和字号按新尺寸重新计算，顶部栏按钮保持可读可点击；按钮变为 `1×` 时点击还原默认大小。
+- **完整键盘**：顶部栏 `全键` 按钮在 64 键紧凑布局与 105 键完整布局之间切换；完整布局包含 F1–F12、PrtSc/ScrollLock/Pause、导航区、Win/Menu、数字小键盘，并保留 `中/英` 键。
+- **模式记忆**：`1/2` 与 `全键` 状态会和主题一起保存在 `~/.config/Neko/Neko OSK.conf`，下次启动恢复。
+- **不抢焦点**：LayerShell 的 `KeyboardInteractivityNone` + `Qt::WindowDoesNotAcceptFocus`；点击键盘不会让目标输入框失焦。
+- **与 fcitx5 协同**：按键通过 KWin 的 fake-input 协议进入 KWin 正常输入管线，fcitx5 会像收到实体键盘那样收到事件，拼音预编辑与候选窗正常显示。
+- **不修改 fcitx5**：不注册成输入法，不写 fcitx5 配置，不调用它的虚拟键盘接口，也不会在 fcitx5 未运行时自行启动它。
+- **完整 5 行紧凑布局**：数字行、QWERTY 字母、标点、Tab、Caps、Shift、Ctrl、Alt、Enter、Backspace、Esc、方向键、空格、中/英切换键。
+- **中/英切换**：通过 fcitx5 标准 D-Bus 接口 `Toggle` 切换；顶部栏状态胶囊实时显示 `fcitx5 · 中文 / 英文 / 待命`。
+- **一键固定**：顶部栏“固定”按钮写入 / 删除 `~/.config/autostart/neko-osk.desktop`，让键盘登录后自动停靠；同时提供“固定到任务栏”的托盘菜单项。
+- **系统托盘与单实例**：托盘图标左键显示/隐藏，右键菜单提供显示/隐藏、固定、重新停靠、退出；再次运行程序会唤醒已有实例。
+- **浅色 / 深色切换**：`◐` 按钮切换玻璃主题；选择会保存到 `~/.config/Neko/Neko OSK.conf`。
+- **低占用**：界面使用 Qt Quick 软件场景图渲染（真实模糊仍由 KWin 完成），在测试机上本进程空闲 CPU 约 0.2%（基本为 0），常驻内存约 140 MB。
+
+## 系统要求
+
+已在以下环境完整测试：
+
+- EndeavourOS x86_64
+- KDE Plasma 6.8.4 / KWin 6.8.4 / Wayland（单屏 1366×768）
+- Qt 6.12.1
+- fcitx5 5.1.25 + fcitx5-chinese-addons（pinyin）
+
+运行要求：
+
+- **KDE Plasma Wayland 会话**，使用 KWin 合成器（X11 不支持本程序）；
+- KWin 提供 `org_kde_kwin_fake_input`（发送按键必需）；
+- KWin 提供 `ext_background_effect_manager_v1`（KWin 6.7+，真实背景模糊；缺失时仍可使用，只是不模糊）；
+- KWin 提供 `zwp_relative_pointer_manager_v1`（拖动窗口；KWin 默认提供）；
+- 安装 LayerShellQt。
+
+构建依赖（Arch / EndeavourOS）：
+
+```bash
+sudo pacman -S --needed base-devel qt6-base qt6-declarative qt6-wayland \
+    layer-shell-qt wayland qt6-svg
+```
+
+fcitx5 是运行时可选依赖：没有运行时软键盘仍可输入英文，顶部栏会显示“fcitx5 · 待命”，“中/英”键不会生效。
+
+## 构建与运行
+
+```bash
+qmake6 neko_osk.pro
+make -j"$(nproc)"
+./neko-osk
+```
+
+程序已把 QML、图标和 Wayland 协议代码编进可执行文件，运行时不依赖源码目录。
+首次启动会显示在底部任务栏上方，并注册系统托盘图标。
+
+也可使用安装脚本安装到当前用户目录（不需要 sudo）：
+
+```bash
+./scripts/install.sh              # 安装到 ~/.local/bin 和应用程序菜单，不写自启动
+./scripts/install.sh --autostart  # 同时写入 ~/.config/autostart/neko-osk.desktop
+```
+
+卸载：
+
+```bash
+./scripts/uninstall.sh
+```
+
+## 停靠、拖动与固定
+
+这个程序不是 Plasma 面板小部件，而是通过 LayerShell 停靠在任务栏上方的窗口：
+
+- 键盘窗口启动时位于底部任务栏上方，并自动读取 Plasma 面板厚度避免遮挡任务栏；
+- 按住顶部栏（拖动柄、标题、状态或空白处，不含按钮）可以拖动窗口。窗口位置会保存，下一次启动仍在原处；
+- 双击顶部栏，或使用托盘菜单“重新停靠到任务栏上方”，可以恢复默认停靠位置；
+- 顶部栏的“**固定**”按钮用于开启登录自启动，让键盘在下次登录时自动出现；
+- 系统托盘图标位于任务栏中，左键切换显示/隐藏；
+- 如果希望从任务栏一键呼出，可在应用程序菜单里右键 **Neko OSK**，选择“**固定到任务栏**”（Pin to Taskbar）。再次点击该启动器会显示已经运行的实例。
+
+> 说明：因为窗口是 LayerShell 面板，不会出现在普通任务栏的窗口列表里；请用托盘图标或应用启动器来显示/隐藏它。
+
+## 使用方法
+
+| 操作 | 说明 |
+|---|---|
+| 数字、字母、标点 | 单击输入。数字行左上角显示 Shift 符号（如 `1` 上的 `!`）。 |
+| `Shift` / `Ctrl` / `Alt` / `Win` | 单击粘滞到下个普通按键；再点一次取消。支持 `Ctrl+A`、`Shift+字母`、`Win+...` 等组合。`Win` 键只在完整键盘中出现，左右 Win 键都产生 Meta。 |
+| `Caps` | 大小写锁定，保持开启。Caps 与 Shift 同时开启时字母为小写。 |
+| `Backspace` | 单击退格；按住约 0.4 秒后连续删除。 |
+| `中/英` | 通过 D-Bus 切换 fcitx5 的中文/英文状态；开启时按键变蓝。 |
+| 方向键 / Esc / Enter / Tab | 正常发送对应键码。 |
+| `◐` | 切换浅色 / 深色玻璃主题并记住选择。 |
+| `½` / `1×` | 在 1/2 尺寸和默认大小之间切换；缩小后顶部栏按钮仍保持可点击尺寸。 |
+| `全键` | 在 64 键紧凑键盘和 105 键完整键盘之间切换。 |
+| `固定` | 开启/取消登录自启动（写入/删除 autostart 文件）。 |
+| `–` | 隐藏到系统托盘。 |
+| `×` | 退出程序（如果已固定，下次登录仍会启动）。 |
+| 按住顶部栏（按钮以外） | 拖动键盘到任意位置；位置会被记住，且限制在屏幕内、任务栏上方。 |
+| 双击顶部栏 | 重新停靠到任务栏上方。 |
+
+> `½` 只缩小键盘，顶部栏按钮仍保留默认大小以便点击；`全键` 与 `½` 可以同时开启，此时完整键盘会非常紧凑，键帽文字也会很小，建议完整键盘使用默认大小。
+
+**输入流程**：先点击目标程序的输入框，再点击软键盘按键。键盘不会获取焦点，因此可以连续点击并保持 fcitx5 候选窗可见。
+
+## 为什么不和 fcitx5 冲突
+
+这是本程序的核心设计：
+
+1. **不注册为输入法**：程序不实现 `zwp_text_input_v3` / `zwp_input_method_v2`，不设置 `QT_IM_MODULE`，不往 fcitx5 的配置里写任何内容。
+2. **发送真实键盘事件**：通过 KWin 的 `org_kde_kwin_fake_input` 协议发送 `KEY_Q`、`KEY_LEFTCTRL` 等 evdev 键码。KWin 将它们送进与实体键盘相同的输入管线，所以 fcitx5 会正常收到按键并弹出候选窗。
+3. **不抢焦点**：键盘窗口不接收键盘焦点，鼠标点击只发给键盘界面，目标输入框仍然是活动输入上下文；fcitx5 的预编辑和候选窗不会丢失。
+4. **IME 切换只用标准接口**：`ImeBridge` 只轮询 `org.fcitx.Fcitx.Controller1.State`，点击“中/英”时调用 `Toggle`；如果 fcitx5 没有运行，则不调用，也不会尝试启动它。
+
+测试中已验证：点击软键盘输入 `qwer`，切换中文后输入拼音，候选窗出现并可用空格提交“你好”；目标输入框始终保持焦点。
+
+## 性能处理
+
+界面本身是静态玻璃材质，悬停、按下、主题切换等微动效按需触发重绘。
+最初版本在旧 CPU（i3-2350M、llvmpipe）上播放持续的液态光晕动画时，本进程 CPU 占用可达 240% 以上；最终版做了两项处理：
+
+- 默认不使用 Qt Quick 的 GPU 场景图，而是使用 **软件场景图**：内存从约 284 MB 降到约 130 MB（当前含完整键盘和尺寸模式约 140 MB），线程数从 18 降到 9，空闲 CPU 接近 0%；
+- 默认关闭持续背景动画，只在交互时重绘。
+
+背景模糊由 KWin 的 Blur 特效完成，Qt 只负责提交透明窗口表面。
+
+可选环境变量：
+
+```bash
+# 强制本次启动的玻璃主题（不会被切换按钮覆盖保存）
+NEKO_OSK_THEME=dark ./neko-osk
+NEKO_OSK_THEME=light ./neko-osk
+
+# 开启背景色团缓慢漂移（默认关闭；软件渲染下会明显增加 CPU 占用）
+NEKO_OSK_AMBIENT_MOTION=1 ./neko-osk
+```
+
+## 实现结构
+
+```
+neko_osk.pro                    qmake 工程
+resources.qrc                   QML / 图标资源
+protocols/
+  fake-input.xml                KWin fake-input 协议定义（LGPL-2.1-or-later）
+  ext-background-effect-v1.xml  背景模糊协议定义（MIT）
+  relative-pointer-unstable-v1.xml  拖动所需的相对指针协议（MIT）
+src/
+  main.cpp                      QApplication、单实例、软件场景图、装载 QML
+  appcontroller.{h,cpp}         窗口、LayerShell、拖动与位置、尺寸/布局模式、托盘、固定/自启动、主题
+  keyinjector.{h,cpp}           通过 fake-input 发送 evdev 键事件
+  imebridge.{h,cpp}             fcitx5 D-Bus 状态查询与切换
+  backgroundblur.{h,cpp}        ext_background_effect 真背景模糊
+  panelgeometry.{h,cpp}         从 Plasma 配置读取底部任务栏高度
+  protocols/                    wayland-scanner 生成的协议绑定
+qml/
+  Main.qml                      窗口、背景、紧凑/完整键盘布局、尺寸模式、输入状态
+  GlassKey.qml                  单个玻璃键帽（键帽内边距与字号随尺寸缩放）
+  HeaderButton.qml              顶部栏玻璃按钮
+assets/                         图标与色团贴图
+scripts/install.sh              用户级安装脚本
+scripts/uninstall.sh            卸载脚本
+docs/                           预览图
+```
+
+主要技术点：
+
+- **LayerShellQt**：`LayerTop` + 左上锚点 + 负排他区（`-1`），`KeyboardInteractivityNone`；窗口位置由 `AppController` 通过 layer-shell margins 管理；
+- **位置避让**：解析 `plasma-org.kde.plasma.desktop-appletsrc` 与 `plasmashellrc` 中的面板 `location` / `thickness`，底部任务栏高度 + 8 px 间距；
+- **拖动**：通过相对指针协议获取不受窗口移动影响的鼠标位移，直接提交 `wl_surface` 应用新的 margins，因此静态界面不需要为每个拖动帧重绘；位置、“停靠/手动”模式以及尺寸/键盘布局状态写入 QSettings；
+- **真实模糊**：直接绑定 `ext_background_effect_manager_v1`，为窗口表面提交 `wl_region` 模糊区域（圆角近似），并随窗口大小变化更新；
+- **按键注入**：独立 Wayland 连接；`authenticate` 后按 `Ctrl/Alt/Meta/Shift` 顺序按下修饰键，按下并释放键码，延迟 20 ms 释放修饰键，避免 Chromium 等应用忽略组合键；
+- **两套键盘布局**：紧凑布局为 5 行、每行 15 个单位；完整布局为 6 行、23 个单位，使用带 `x/y/w/h` 的按键模型，数字小键盘的 `+` 和 `Enter` 跨两行；
+- **尺寸切换**：1/2 模式重新计算窗口宽度、键宽/键高、间隙和字号，而不是做位图缩放；顶部栏保留默认可点击尺寸；
+- **软件场景图**：`QQuickWindow::setSceneGraphBackend("software")`，使旧机器上静态界面保持极低 CPU 占用。
+
+## 已知限制
+
+- 仅支持 **KDE Plasma / Wayland / KWin**；没有 X11 实现。非 KWin 合成器即使提供 LayerShell，也无法注入按键或使用 KWin 的 fake-input。
+- 字母与标点按 **US QWERTY** 键码发送，假定系统/输入法使用 `us` 布局（当前环境的 fcitx5 默认布局为 `us`）。
+- 默认是 64 键紧凑键盘；完整键盘为 US ANSI 104 键布局加上原有的 `中/英` 键，共 105 键。
+- `Shift/Ctrl/Alt/Win` 是单次粘滞语义；完整键盘的左右修饰键共享同一个粘滞状态。
+- `½` 模式保持顶部栏按钮为默认可点击大小；同时开启 `½` 与 `全键` 时完整键盘会非常紧凑、键帽文字很小，建议完整键盘使用默认大小。
+- 目前主要面向单屏 + 底部任务栏；多屏时会显示在主屏，面板高度只读取全局配置；任务栏不在底部时，键盘仍然贴在屏幕底边。
+- 只有 `Backspace` 支持按住连发，其他按键不连发。
+- 真实背景模糊依赖 KWin 的 Blur 特效与 `ext_background_effect_manager_v1`；如果被禁用或系统版本较旧，窗口仍为半透明但不会模糊。
+- 拖动依赖 KWin 的 `zwp_relative_pointer_manager_v1`；如果该协议不可用，键盘仍能固定停靠和输入，但无法拖动。
+- 主题默认跟随系统调色板；首次之后由切换按钮保存。背景本身很暗而系统主题为浅色时，建议切换到深色玻璃。
+- “固定”写的是**当前可执行文件路径**的自启动项；安装后如果移动了可执行文件，请重新点一次“固定”。
+- 没有实现 Plasma 面板小部件；“固定在任务栏”指窗口停靠在任务栏上方 + 托盘/启动器入口 + 自启动。
+
+## 许可证
+
+本仓库的应用代码以 **MIT License** 发布，详见 [LICENSE](LICENSE)。
+
+第三方内容：
+
+- `protocols/fake-input.xml` 及其生成的绑定来自 KDE `plasma-wayland-protocols`，许可为 LGPL-2.1-or-later；
+- `protocols/ext-background-effect-v1.xml` 及其生成的绑定来自 `wayland-protocols`，许可为 MIT；
+- `protocols/relative-pointer-unstable-v1.xml` 及其生成的绑定来自 `wayland-protocols`，许可为 MIT；
+- 运行期动态链接 KDE LayerShellQt（LGPL）。

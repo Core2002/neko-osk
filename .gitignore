@@ -1,0 +1,11 @@
+# Build output
+.obj/
+.moc/
+.rcc/
+Makefile
+.qmake.stash
+neko-osk
+*.o
+
+# Local test/probe artifacts
+.cache/
