@@ -112,6 +112,7 @@ private:
     bool writeAutostart(bool enabled);
     void setGlassOpacityLevel(int level);
     void updateKwinPhysicalRefraction();
+    void exportKeyGeometry();
 
     KeyInjector m_injector;
     ImeBridge m_ime;

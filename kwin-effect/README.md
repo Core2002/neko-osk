@@ -5,9 +5,12 @@
 - 边缘按圆角矩形/lens 曲线折射、放大背景；
 - 可配置色散、轻微磨砂、饱和度、染色和镜面高光；
 - 使用 KWin 的 `BackgroundEffectItem` 在背景变化时自动重绘；
+- 除整块窗口玻璃外，应用会把当前键盘布局的每个键帽矩形写入运行期文件，效果为每个键帽单独绘制同一套玻璃材质；
 - 默认只匹配窗口类 `neko-osk`，不会影响其他窗口。
 
 应用本身通过 KWin D-Bus 的 `org.kde.kwin.Effects.isEffectLoaded("neko-liquidglass")` 检测效果。检测到后，应用自动降低自身 QML 玻璃填充，让 KWin 折射层可见；效果卸载或未安装时自动回退到普通通透玻璃。
+
+键帽几何通过 `$XDG_RUNTIME_DIR/neko-osk-keys.json` 从应用传给 KWin 效果。效果每 0.5 秒检查该文件，并按文件中的窗口尺寸与当前窗口匹配；因此应用和 KWin 应处于同一个用户 Wayland 会话。
 
 ## 构建与安装
 
@@ -53,6 +56,9 @@ sudo pacman -S --needed base-devel cmake kwin qt6-base qt6-declarative kconfig k
 | `Tint` | `255,255,255,10` | 玻璃染色 RGBA |
 | `Highlight` | `0.35` | 镜面边缘高光强度 |
 | `ShapeInsetTop` / `ShapeInsetBottom` | `0` | 顶部/底部不绘制玻璃的区域 |
+| `KeyGlassEnabled` | `true` | 是否为每个键帽单独绘制玻璃 |
+| `KeyBezelWidth` | `16` | 键帽边缘折射宽度（比整窗更小，适合小尺寸键帽） |
+| `KeyRefraction` | `5` | 键帽边缘最大折射位移 |
 
 修改后可重新加载效果：
 
@@ -66,6 +72,7 @@ qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.reconfigureEffect neko-liquidg
 - KWin 效果 API 不稳定，升级 KWin 后必须重新构建本插件；
 - 效果只匹配窗口类包含 `neko-osk` 的窗口；若 KWin 侧窗口类改变，请调整 `MatchClass`；
 - 物理折射与可选的 KWin 磨砂模糊（`NEKO_OSK_ENABLE_BLUR=1`）是两套效果；如需清晰折射，建议不要同时开启；
+- 键帽玻璃依赖应用写入的运行期几何文件；如果应用与 KWin 使用了不同的 `XDG_RUNTIME_DIR`，键帽会只显示整窗玻璃而不会单独折射；
 - 该效果是独立组件，应用在没有它时仍可使用默认通透玻璃。
 
 ## 许可证与来源

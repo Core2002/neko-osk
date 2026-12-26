@@ -25,9 +25,16 @@
 #include <KConfigGroup>
 #include <KSharedConfig>
 
+#include <QDir>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonParseError>
 #include <QLoggingCategory>
 #include <QMatrix4x4>
 #include <QPointer>
+#include <QStandardPaths>
 #include <QTimer>
 
 #include <algorithm>
@@ -38,6 +45,15 @@ Q_LOGGING_CATEGORY(NEKOLIQUIDGLASS, "kwin_effect_neko_liquidglass", QtInfoMsg)
 static void ensureResources()
 {
     Q_INIT_RESOURCE(neko_liquidglass);
+}
+
+static QString keyGeometryFilePath()
+{
+    QString runtimeDir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+    if (runtimeDir.isEmpty()) {
+        runtimeDir = QDir::tempPath();
+    }
+    return runtimeDir + QStringLiteral("/neko-osk-keys.json");
 }
 
 namespace KWin
@@ -70,6 +86,11 @@ NekoLiquidGlassEffect::NekoLiquidGlassEffect()
     m_loc.opacity = m_shader->uniformLocation("opacity");
 
     reconfigure(ReconfigureAll);
+
+    m_keyGeometryTimer.setInterval(500);
+    connect(&m_keyGeometryTimer, &QTimer::timeout, this, &NekoLiquidGlassEffect::reloadKeyGeometry);
+    m_keyGeometryTimer.start();
+    reloadKeyGeometry();
 
     connect(effects, &EffectsHandler::windowAdded, this, &NekoLiquidGlassEffect::slotWindowAdded);
     connect(effects, &EffectsHandler::windowDeleted, this, &NekoLiquidGlassEffect::slotWindowDeleted);
@@ -108,17 +129,20 @@ void NekoLiquidGlassEffect::reconfigure(ReconfigureFlags)
     m_matchCaption = cfg.readEntry("MatchCaption", QStringLiteral("Neko OSK"));
     m_matchClass = cfg.readEntry("MatchClass", QStringLiteral("neko-osk"));
     m_matchDockClass = cfg.readEntry("MatchDockClass", QString());
-    m_cornerRadius = cfg.readEntry("CornerRadius", 46.0);
-    m_squircle = std::clamp(cfg.readEntry("Squircle", 3.0), 2.0, 12.0);
-    m_bezelWidth = cfg.readEntry("BezelWidth", 18.0);
-    m_refraction = cfg.readEntry("Refraction", 12.0);
+    m_cornerRadius = cfg.readEntry("CornerRadius", 30.0);
+    m_squircle = std::clamp(cfg.readEntry("Squircle", 2.0), 2.0, 12.0);
+    m_bezelWidth = cfg.readEntry("BezelWidth", 160.0);
+    m_refraction = cfg.readEntry("Refraction", 32.0);
     m_aberration = cfg.readEntry("Aberration", 0.12);
-    m_blurRadius = cfg.readEntry("BlurRadius", 1.0);
+    m_blurRadius = cfg.readEntry("BlurRadius", 0.3);
     m_saturation = cfg.readEntry("Saturation", 1.08);
     m_tint = cfg.readEntry("Tint", QColor(255, 255, 255, 10));
-    m_highlight = cfg.readEntry("Highlight", 0.3);
+    m_highlight = cfg.readEntry("Highlight", 0.35);
     m_shapeInsetTop = std::max(0.0, cfg.readEntry("ShapeInsetTop", 0.0));
     m_shapeInsetBottom = std::max(0.0, cfg.readEntry("ShapeInsetBottom", 0.0));
+    m_keyGlassEnabled = cfg.readEntry("KeyGlassEnabled", true);
+    m_keyBezelWidth = std::max(0.0, cfg.readEntry("KeyBezelWidth", 16.0));
+    m_keyRefraction = std::max(0.0, cfg.readEntry("KeyRefraction", 5.0));
     m_dodgeWindows = cfg.readEntry("DodgeWindows", false);
     m_dodgeIgnore = cfg.readEntry("DodgeIgnore", QStringList());
     m_hideDuration = std::chrono::milliseconds(std::max(1, cfg.readEntry("HideDuration", 280)));
@@ -129,6 +153,68 @@ void NekoLiquidGlassEffect::reconfigure(ReconfigureFlags)
     }
     effects->addRepaintFull();
     scheduleDodgeCheck();
+}
+
+void NekoLiquidGlassEffect::reloadKeyGeometry()
+{
+    QFile file(keyGeometryFilePath());
+    QByteArray bytes;
+    if (file.open(QIODevice::ReadOnly)) {
+        bytes = file.readAll();
+    }
+    if (bytes == m_keyGeometryCache) {
+        return;
+    }
+    m_keyGeometryCache = bytes;
+    m_keyRects.clear();
+    m_keyRadii.clear();
+    m_keyWindowSize = QSizeF();
+    m_keyGeometryLoaded = false;
+
+    if (!bytes.isEmpty()) {
+        QJsonParseError error{};
+        const QJsonDocument document = QJsonDocument::fromJson(bytes, &error);
+        if (error.error == QJsonParseError::NoError && document.isObject()) {
+            const QJsonObject root = document.object();
+            const qreal width = root.value(QStringLiteral("width")).toDouble();
+            const qreal height = root.value(QStringLiteral("height")).toDouble();
+            if (width > 0 && height > 0) {
+                const QJsonArray keys = root.value(QStringLiteral("keys")).toArray();
+                for (const QJsonValue &value : keys) {
+                    if (!value.isObject()) {
+                        continue;
+                    }
+                    const QJsonObject key = value.toObject();
+                    const qreal x = key.value(QStringLiteral("x")).toDouble();
+                    const qreal y = key.value(QStringLiteral("y")).toDouble();
+                    const qreal w = key.value(QStringLiteral("w")).toDouble();
+                    const qreal h = key.value(QStringLiteral("h")).toDouble();
+                    const qreal r = key.value(QStringLiteral("r")).toDouble();
+                    if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(w)
+                        || !std::isfinite(h) || !std::isfinite(r) || w <= 0 || h <= 0) {
+                        continue;
+                    }
+                    m_keyRects.append(QRectF(x, y, w, h));
+                    m_keyRadii.append(std::max<qreal>(0.0, r));
+                }
+                m_keyWindowSize = QSizeF(width, height);
+                m_keyGeometryLoaded = true;
+            }
+        }
+    }
+
+    for (auto &[window, data] : m_windows) {
+        window->addRepaintFull();
+    }
+}
+
+bool NekoLiquidGlassEffect::keyGeometryMatches(EffectWindow *w) const
+{
+    if (!m_keyGlassEnabled || !m_keyGeometryLoaded || m_keyRects.isEmpty()) {
+        return false;
+    }
+    return qAbs(m_keyWindowSize.width() - w->width()) < 0.5
+        && qAbs(m_keyWindowSize.height() - w->height()) < 0.5;
 }
 
 RectF NekoLiquidGlassEffect::glassRect(EffectWindow *w) const
@@ -504,10 +590,93 @@ void NekoLiquidGlassEffect::paintGlass(const RenderTarget &renderTarget, const R
     vbo->bindArrays();
     vbo->draw(GL_TRIANGLES, 0, vertexCount);
     vbo->unbindArrays();
+
+    // Draw every key as its own piece of glass. The key rectangles come from the
+    // QML layout through neko-osk-keys.json; the panel itself remains one
+    // window-sized glass shape behind them.
+    if (keyGeometryMatches(w)) {
+        struct KeyRange
+        {
+            int first = 0;
+            int count = 0;
+        };
+        QVector<QRectF> keyQuads;
+        QVector<KeyRange> ranges;
+        ranges.reserve(m_keyRects.size());
+
+        for (int index = 0; index < m_keyRects.size(); ++index) {
+            const QRectF logical = m_keyRects.at(index);
+            const QRectF device(logical.x() * scale, logical.y() * scale,
+                                logical.width() * scale, logical.height() * scale);
+            const int first = keyQuads.size();
+            for (const RectF &clip : effectiveShape) {
+                const QRectF clipped = device.intersected(
+                    QRectF(clip.x(), clip.y(), clip.width(), clip.height()));
+                if (!clipped.isEmpty()) {
+                    keyQuads.append(clipped);
+                }
+            }
+            ranges.append({first * 6, static_cast<int>((keyQuads.size() - first) * 6)});
+        }
+
+        if (!keyQuads.isEmpty()) {
+            vbo->reset();
+            vbo->setAttribLayout(std::span(GLVertexBuffer::GLVertex2DLayout), sizeof(GLVertex2D));
+            bool mapped = false;
+            if (auto result = vbo->map<GLVertex2D>(keyQuads.size() * 6)) {
+                auto map = *result;
+                size_t i = 0;
+                const float tw = textureSize.width();
+                const float th = textureSize.height();
+                for (const QRectF &rect : keyQuads) {
+                    const float x0 = rect.left();
+                    const float y0 = rect.top();
+                    const float x1 = rect.right();
+                    const float y1 = rect.bottom();
+                    const float u0 = x0 / tw, v0 = 1.0f - y0 / th;
+                    const float u1 = x1 / tw, v1 = 1.0f - y1 / th;
+                    map[i++] = GLVertex2D{.position = QVector2D(x0, y0), .texcoord = QVector2D(u0, v0)};
+                    map[i++] = GLVertex2D{.position = QVector2D(x1, y1), .texcoord = QVector2D(u1, v1)};
+                    map[i++] = GLVertex2D{.position = QVector2D(x0, y1), .texcoord = QVector2D(u0, v1)};
+                    map[i++] = GLVertex2D{.position = QVector2D(x0, y0), .texcoord = QVector2D(u0, v0)};
+                    map[i++] = GLVertex2D{.position = QVector2D(x1, y0), .texcoord = QVector2D(u1, v0)};
+                    map[i++] = GLVertex2D{.position = QVector2D(x1, y1), .texcoord = QVector2D(u1, v1)};
+                }
+                vbo->unmap();
+                mapped = true;
+            } else {
+                qCWarning(NEKOLIQUIDGLASS) << "Failed to map key vertex buffer";
+            }
+
+            if (mapped) {
+                vbo->bindArrays();
+                for (int index = 0; index < m_keyRects.size(); ++index) {
+                    const KeyRange range = ranges.at(index);
+                    if (range.count <= 0) {
+                        continue;
+                    }
+                    const QRectF logical = m_keyRects.at(index);
+                    const float halfW = logical.width() * scale * 0.5f;
+                    const float halfH = logical.height() * scale * 0.5f;
+                    const float centerX = logical.x() * scale + halfW;
+                    const float centerY = logical.y() * scale + halfH;
+                    const float keyRadius = std::clamp<float>(
+                        m_keyRadii.at(index) * scale, 0.0f, std::min(halfW, halfH));
+                    m_shader->setUniform(m_loc.box, QVector4D(centerX, centerY, halfW, halfH));
+                    m_shader->setUniform(m_loc.radius, keyRadius);
+                    m_shader->setUniform(m_loc.bezel, float(m_keyBezelWidth * scale));
+                    m_shader->setUniform(m_loc.refraction, float(m_keyRefraction * scale));
+                    vbo->draw(GL_TRIANGLES, range.first, range.count);
+                }
+                vbo->unbindArrays();
+            }
+        }
+
+    }
+
     glDisable(GL_BLEND);
 
     ShaderManager::instance()->popShader();
 }
 
 } // namespace KWin
-

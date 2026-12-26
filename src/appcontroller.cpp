@@ -16,6 +16,9 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QIcon>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QMenu>
 #include <QPalette>
 #include <QSaveFile>
@@ -28,6 +31,7 @@
 #include <QVector>
 #include <QWindow>
 #include <QtMath>
+#include <QQuickItem>
 
 #include <cstring>
 
@@ -82,6 +86,40 @@ void clampWindowPosition(int &x, int &y, const QSize &screenSize, const QSize &w
     const int maxY = qMax(0, screenSize.height() - bottomInset - windowSize.height());
     x = qBound(0, x, maxX);
     y = qBound(0, y, maxY);
+}
+
+QString keyGeometryFilePath()
+{
+    QString runtimeDir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+    if (runtimeDir.isEmpty()) {
+        runtimeDir = QDir::tempPath();
+    }
+    return runtimeDir + QStringLiteral("/neko-osk-keys.json");
+}
+
+bool isEffectivelyVisible(const QQuickItem *item, const QQuickItem *windowContent)
+{
+    for (const QQuickItem *parent = item; parent && parent != windowContent;
+         parent = parent->parentItem()) {
+        if (!parent->isVisible()) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void collectKeyItems(QQuickItem *item, QVector<QQuickItem *> &keys)
+{
+    if (!item) {
+        return;
+    }
+    if (item->objectName() == QLatin1String("oskKey")) {
+        keys.append(item);
+    }
+    const auto children = item->childItems();
+    for (QQuickItem *child : children) {
+        collectKeyItems(child, keys);
+    }
 }
 } // namespace
 
@@ -398,6 +436,16 @@ void AppController::attachWindow(QQuickWindow *window)
     QTimer::singleShot(0, this, [this]() {
         refreshWindowPosition();
     });
+    connect(window, &QWindow::widthChanged, this, [this](int) {
+        QTimer::singleShot(50, this, &AppController::exportKeyGeometry);
+        QTimer::singleShot(300, this, &AppController::exportKeyGeometry);
+    });
+    connect(window, &QWindow::heightChanged, this, [this](int) {
+        QTimer::singleShot(50, this, &AppController::exportKeyGeometry);
+        QTimer::singleShot(300, this, &AppController::exportKeyGeometry);
+    });
+    QTimer::singleShot(100, this, &AppController::exportKeyGeometry);
+    QTimer::singleShot(500, this, &AppController::exportKeyGeometry);
     if (m_blur) {
         m_blur->attachSurface();
         QTimer::singleShot(80, this, [this]() {
@@ -410,6 +458,48 @@ void AppController::attachWindow(QQuickWindow *window)
     m_panelTimer.start();
     setupRelativePointer();
     updateTrayState();
+}
+
+void AppController::exportKeyGeometry()
+{
+    if (!m_window) {
+        return;
+    }
+
+    QVector<QQuickItem *> items;
+    collectKeyItems(m_window->contentItem(), items);
+
+    QJsonArray keys;
+    for (QQuickItem *item : items) {
+        if (!isEffectivelyVisible(item, m_window->contentItem())) {
+            continue;
+        }
+        const qreal w = item->width();
+        const qreal h = item->height();
+        if (w <= 0 || h <= 0) {
+            continue;
+        }
+        const QPointF pos = item->mapToItem(m_window->contentItem(), QPointF(0, 0));
+        QJsonObject key;
+        key.insert(QStringLiteral("x"), pos.x());
+        key.insert(QStringLiteral("y"), pos.y());
+        key.insert(QStringLiteral("w"), w);
+        key.insert(QStringLiteral("h"), h);
+        key.insert(QStringLiteral("r"), item->property("keyRadius").toDouble());
+        keys.append(key);
+    }
+
+    QJsonObject root;
+    root.insert(QStringLiteral("width"), m_window->width());
+    root.insert(QStringLiteral("height"), m_window->height());
+    root.insert(QStringLiteral("keys"), keys);
+
+    QSaveFile file(keyGeometryFilePath());
+    if (!file.open(QIODevice::WriteOnly)) {
+        return;
+    }
+    file.write(QJsonDocument(root).toJson(QJsonDocument::Compact));
+    file.commit();
 }
 
 void AppController::showWindow()

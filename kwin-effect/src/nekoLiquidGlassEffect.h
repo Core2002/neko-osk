@@ -10,7 +10,12 @@
 #include "opengl/glutils.h"
 
 #include <QColor>
+#include <QByteArray>
+#include <QRectF>
+#include <QSizeF>
 #include <QStringList>
+#include <QTimer>
+#include <QVector>
 
 #include <chrono>
 
@@ -70,6 +75,8 @@ private:
     void slotWindowAdded(EffectWindow *w);
     void slotWindowDeleted(EffectWindow *w);
     void slotViewRemoved(RenderView *view);
+    void reloadKeyGeometry();
+    bool keyGeometryMatches(EffectWindow *w) const;
     void scheduleDodgeCheck();
     void updateDodge();
     bool overlapsDock(EffectWindow *dock) const;
@@ -111,6 +118,9 @@ private:
     qreal m_highlight = 0.35;
     qreal m_shapeInsetTop = 0; // transparent strip at the top that isn't glass (e.g. room for magnified icons)
     qreal m_shapeInsetBottom = 0; // transparent strip at the bottom of the window that isn't glass (e.g. a gap above the screen edge)
+    bool m_keyGlassEnabled = true;
+    qreal m_keyBezelWidth = 16;
+    qreal m_keyRefraction = 5;
     bool m_dodgeWindows = false;
     QStringList m_dodgeIgnore; // window captions that never hide the dock (e.g. a fake wallpaper)
     std::chrono::milliseconds m_hideDuration{280};
@@ -118,6 +128,13 @@ private:
 
     RenderView *m_currentView = nullptr;
     std::unordered_map<EffectWindow *, WindowData> m_windows;
+
+    QVector<QRectF> m_keyRects; // logical window coordinates
+    QVector<qreal> m_keyRadii;
+    QSizeF m_keyWindowSize;
+    QByteArray m_keyGeometryCache;
+    bool m_keyGeometryLoaded = false;
+    QTimer m_keyGeometryTimer;
 };
 
 } // namespace KWin

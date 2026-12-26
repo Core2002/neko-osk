@@ -763,6 +763,7 @@ Window {
                                 delegate: GlassKey {
                                     id: glassKey
                                     required property var modelData
+                                    objectName: "oskKey"
 
                                     width: modelData.w * root.unitWidth
                                            + (modelData.w - 1) * root.keyGap
@@ -799,6 +800,7 @@ Window {
                         delegate: GlassKey {
                             id: fullGlassKey
                             required property var modelData
+                            objectName: "oskKey"
 
                             x: modelData.x * (root.unitWidth + root.keyGap)
                             y: modelData.y * (root.rowHeight + root.rowGap)

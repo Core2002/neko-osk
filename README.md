@@ -23,7 +23,7 @@
 ## 功能
 
 - **通透液态玻璃风格**：未启用物理折射效果时，默认不使用会遮挡文字的 KWin 背景模糊，以低不透明度渐变、顶部镜面高光、边缘高光、色散光晕和键帽描边呈现玻璃质感；可通过 `NEKO_OSK_ENABLE_BLUR=1` 开启 KWin 磨砂背景模糊。
-- **物理折射液态玻璃（可选）**：安装 `kwin-effect/` 的 KWin 效果插件后，键盘背后的桌面会经边缘透镜、色散和镜面高光重绘；应用检测到效果加载后会自动降低自身 QML 玻璃填充，让背景折射可见。未安装时回退默认通透玻璃。
+- **物理折射液态玻璃（可选）**：安装 `kwin-effect/` 的 KWin 效果插件后，键盘背后的桌面会经边缘透镜、色散和镜面高光重绘；整块面板和每个键帽都会分别绘制自己的折射玻璃。应用检测到效果加载后会自动降低自身 QML 玻璃填充，让背景折射可见。未安装时回退默认通透玻璃。
 - **鼠标操作**：紧凑布局 64 键、完整布局 105 键；全部按键完整显示、不裁切；支持悬停、按下动效与按键提示。
 - **固定在任务栏上方**：LayerShell 顶层面板，启动时自动避开底部 Plasma 任务栏；在停靠状态下读取面板厚度并每 2 秒轮询一次，面板高度变化后会自动重新停靠。
 - **可拖动**：按住顶部栏（按钮以外区域）即可移动键盘，窗口位置会记住并在下次启动时恢复；双击顶部栏或使用托盘菜单可重新停靠到任务栏上方。拖动被限制在屏幕内，且不会覆盖底部任务栏。
@@ -115,13 +115,15 @@ KWin 提供给普通客户端的 `ext_background_effect_v1` 只能开关背景�
 
 安装后，KWin 会在 Neko OSK 窗口背后复制桌面背景并用折射着色器重绘；Neko OSK 通过 KWin D-Bus 检测到 `neko-liquidglass` 已加载后，会自动把 QML 层玻璃填充降到当前“玻璃透明度”档位的 28%，以显示 KWin 折射层；效果未安装或被禁用时，应用自动回到普通通透玻璃。
 
+开启物理折射时，应用还会把当前布局中每个键帽的矩形写入运行期目录（`$XDG_RUNTIME_DIR/neko-osk-keys.json`）。KWin 效果按这些矩形为每个键帽分别绘制同一套玻璃材质；键帽边缘的默认折射范围比整窗小（`KeyBezelWidth=16`、`KeyRefraction=5`，整窗为 `160` / `32`），可在 `kwinrc` 中调整。
+
 GitHub Release 的主程序产物不包含需要系统级安装的 KWin 效果；效果需要按本节从源码构建安装。
 
 <p>
   <img src="docs/preview-refraction.png" alt="KWin 物理折射效果（测试背景）" width="100%">
 </p>
 
-> 物理折射效果示意：KWin 合成器实时复制并折射键盘背后的桌面文字（嵌套 KWin 测试环境；截图不含系统任务栏）。
+> 物理折射效果示意：KWin 合成器实时复制并折射键盘背后的桌面文字；面板与每个键帽各自拥有一块折射玻璃（嵌套 KWin 测试环境；截图不含系统任务栏）。
 
 该效果只匹配窗口类 `neko-osk`，需要 KWin 的 OpenGL 合成。KWin 效果 API 不稳定，升级 KWin 后需要重新运行安装脚本重建插件。卸载：
 
@@ -232,7 +234,7 @@ protocols/
   relative-pointer-unstable-v1.xml  拖动所需的相对指针协议（MIT）
 src/
   main.cpp                      QApplication、单实例、软件场景图、装载 QML
-  appcontroller.{h,cpp}         窗口、LayerShell、拖动与位置、尺寸/布局模式、托盘、固定/自启动、物理键盘状态桥接、主题、玻璃透明度、KWin 折射检测
+  appcontroller.{h,cpp}         窗口、LayerShell、拖动与位置、尺寸/布局模式、托盘、固定/自启动、物理键盘状态桥接、主题、玻璃透明度、KWin 折射检测、键帽几何导出
   keyinjector.{h,cpp}           通过 fake-input 发送 evdev 键事件
   imebridge.{h,cpp}             fcitx5 D-Bus 状态查询与切换
   physicalkeyboard.{h,cpp}      物理键盘 Shift/Caps/Num/Scroll 状态读取
@@ -240,7 +242,7 @@ src/
   panelgeometry.{h,cpp}         从 Plasma 配置读取底部任务栏高度
   protocols/                    wayland-scanner 生成的协议绑定
   qml/
-  Main.qml                      窗口、背景、紧凑/完整键盘布局、尺寸模式、输入状态
+  Main.qml                      窗口、背景、紧凑/完整键盘布局、尺寸模式、输入状态、键帽几何
   GlassKey.qml                  单个玻璃键帽（内边距、字号和文字描边随尺寸缩放）
   HeaderButton.qml              顶部栏玻璃按钮
 assets/                         图标与色团贴图
@@ -260,7 +262,7 @@ docs/                           预览图
 - **位置避让**：解析 `plasma-org.kde.plasma.desktop-appletsrc` 与 `plasmashellrc` 中的面板 `location` / `thickness`，底部任务栏高度 + 8 px 间距；
 - **拖动**：通过相对指针协议获取不受窗口移动影响的鼠标位移，直接提交 `wl_surface` 应用新的 margins，因此静态界面不需要为每个拖动帧重绘；位置、“停靠/手动”模式以及尺寸/键盘布局状态写入 QSettings；
 - **可选真实模糊**：设置 `NEKO_OSK_ENABLE_BLUR=1` 时绑定 `ext_background_effect_manager_v1`，为窗口表面提交 `wl_region` 模糊区域；默认不启用，以便背景文字透过玻璃可见；
-- **物理折射**：可选的 `kwin-effect` 在 KWin 合成阶段复制键盘背后背景，用边缘透镜 shader 重绘并叠加色散/镜面高光；应用通过 `org.kde.KWin /Effects` 的 `isEffectLoaded("neko-liquidglass")` 检测效果，并在 QML 中降低玻璃填充；可通过 `NEKO_OSK_PHYSICAL_REFRACTION=0/1` 强制覆盖；
+- **物理折射**：可选的 `kwin-effect` 在 KWin 合成阶段复制键盘背后背景，用边缘透镜 shader 重绘并叠加色散/镜面高光；应用通过 `org.kde.KWin /Effects` 的 `isEffectLoaded("neko-liquidglass")` 检测效果，并在 QML 中降低玻璃填充；键帽矩形由 QML 布局导出给效果，每块键帽单独绘制折射玻璃；可通过 `NEKO_OSK_PHYSICAL_REFRACTION=0/1` 强制覆盖；
 - **物理键盘同步**：每 50 ms 读取 `/sys/class/leds` 中的 Caps/Num/Scroll LED 状态，并通过 XWayland/XKB 读取物理 Shift；软 Caps/Num/ScrLk 发送真实锁定键，Caps/Shift 标签随物理状态更新；
 - **按键注入**：独立 Wayland 连接；`authenticate` 后按 `Ctrl/Alt/Meta/Shift` 顺序按下修饰键，按下并释放键码，延迟 20 ms 释放修饰键，避免 Chromium 等应用忽略组合键；
 - **两套键盘布局**：紧凑布局为 5 行、每行 15 个单位；完整布局为 6 行、23 个单位，使用带 `x/y/w/h` 的按键模型，数字小键盘的 `+` 和 `Enter` 跨两行；
