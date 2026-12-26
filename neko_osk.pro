@@ -1,6 +1,6 @@
 TEMPLATE = app
 TARGET = neko-osk
-VERSION = 1.2.0
+VERSION = 1.3.0
 CONFIG += c++17 release warn_on
 CONFIG -= app_bundle
 

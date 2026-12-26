@@ -17,6 +17,9 @@ Window {
     readonly property bool halfSize: backend.halfSize
     readonly property bool fullKeys: backend.fullKeys
     readonly property real glassOpacity: backend.glassOpacity
+    readonly property bool physicalRefraction: backend.physicalRefraction
+    readonly property real glassFillScale: glassOpacity
+                                            * (physicalRefraction ? 0.28 : 1.0)
     readonly property color accent: "#2f7df6"
     readonly property color textColor: isDark ? "#f3f8ff" : "#13243a"
     readonly property color keyTextColor: isDark ? "#f3f8ff" : "#13243a"
@@ -371,18 +374,18 @@ Window {
         gradient: Gradient {
             GradientStop {
                 position: 0.0
-                color: root.isDark ? Qt.rgba(0.10, 0.14, 0.24, 0.50 * root.glassOpacity)
-                                   : Qt.rgba(0.88, 0.94, 1.0, 0.34 * root.glassOpacity)
+                color: root.isDark ? Qt.rgba(0.10, 0.14, 0.24, 0.50 * root.glassFillScale)
+                                   : Qt.rgba(0.88, 0.94, 1.0, 0.34 * root.glassFillScale)
             }
             GradientStop {
                 position: 0.48
-                color: root.isDark ? Qt.rgba(0.05, 0.075, 0.13, 0.38 * root.glassOpacity)
-                                   : Qt.rgba(0.82, 0.90, 0.99, 0.18 * root.glassOpacity)
+                color: root.isDark ? Qt.rgba(0.05, 0.075, 0.13, 0.38 * root.glassFillScale)
+                                   : Qt.rgba(0.82, 0.90, 0.99, 0.18 * root.glassFillScale)
             }
             GradientStop {
                 position: 1.0
-                color: root.isDark ? Qt.rgba(0.04, 0.06, 0.11, 0.44 * root.glassOpacity)
-                                   : Qt.rgba(0.80, 0.90, 1.0, 0.22 * root.glassOpacity)
+                color: root.isDark ? Qt.rgba(0.04, 0.06, 0.11, 0.44 * root.glassFillScale)
+                                   : Qt.rgba(0.80, 0.90, 1.0, 0.22 * root.glassFillScale)
             }
         }
         border.width: 1.2
@@ -398,7 +401,7 @@ Window {
         height: 600
         x: root.width * 0.70 - width / 2
         y: root.height * 0.16 - height / 2
-        opacity: (root.isDark ? 0.36 : 0.26) * root.glassOpacity
+        opacity: (root.isDark ? 0.36 : 0.26) * root.glassFillScale
         smooth: true
 
         transform: Translate {
@@ -438,7 +441,7 @@ Window {
         height: 560
         x: root.width * 0.26 - width / 2
         y: root.height * 0.83 - height / 2
-        opacity: (root.isDark ? 0.36 : 0.24) * root.glassOpacity
+        opacity: (root.isDark ? 0.36 : 0.24) * root.glassFillScale
         smooth: true
 
         transform: Translate {
@@ -478,7 +481,7 @@ Window {
         height: 480
         x: root.width * 0.63 - width / 2
         y: root.height * 0.93 - height / 2
-        opacity: (root.isDark ? 0.22 : 0.16) * root.glassOpacity
+        opacity: (root.isDark ? 0.22 : 0.16) * root.glassFillScale
         smooth: true
 
         transform: Translate {
@@ -625,8 +628,8 @@ Window {
                         height: 21
                         radius: 10.5
                         anchors.verticalCenter: parent.verticalCenter
-                        color: root.isDark ? Qt.rgba(1, 1, 1, 0.11 * root.glassOpacity)
-                                           : Qt.rgba(1, 1, 1, 0.27 * root.glassOpacity)
+                        color: root.isDark ? Qt.rgba(1, 1, 1, 0.11 * root.glassFillScale)
+                                           : Qt.rgba(1, 1, 1, 0.27 * root.glassFillScale)
                         border.width: 1
                         border.color: root.isDark ? Qt.rgba(1, 1, 1, 0.22)
                                                   : Qt.rgba(1, 1, 1, 0.58)
@@ -669,7 +672,7 @@ Window {
                         label: "◐"
                         fontSize: 14
                         isDark: root.isDark
-                        fillScale: root.glassOpacity
+                        fillScale: root.glassFillScale
                         accentColor: root.accent
                         textColor: root.textColor
                         tooltip: "切换浅色 / 深色玻璃"
@@ -683,7 +686,7 @@ Window {
                         fontSize: root.halfSize ? 11 : 14
                         active: root.halfSize
                         isDark: root.isDark
-                        fillScale: root.glassOpacity
+                        fillScale: root.glassFillScale
                         accentColor: root.accent
                         textColor: root.textColor
                         tooltip: root.halfSize
@@ -699,7 +702,7 @@ Window {
                         fontSize: 10
                         active: root.fullKeys
                         isDark: root.isDark
-                        fillScale: root.glassOpacity
+                        fillScale: root.glassFillScale
                         accentColor: root.accent
                         textColor: root.textColor
                         tooltip: root.fullKeys
@@ -716,7 +719,7 @@ Window {
                         fontSize: 14
                         labelOffsetY: -1
                         isDark: root.isDark
-                        fillScale: root.glassOpacity
+                        fillScale: root.glassFillScale
                         accentColor: root.accent
                         textColor: root.textColor
                         tooltip: "隐藏到系统托盘"
@@ -772,7 +775,7 @@ Window {
                                     active: root.keyIsActive(modelData)
                                     repeatable: modelData.repeatable === true
                                     isDark: root.isDark
-                                    fillScale: root.glassOpacity
+                                    fillScale: root.glassFillScale
                                     accentColor: root.accent
                                     textColor: root.keyTextColor
                                     activeTextColor: root.keyActiveTextColor
@@ -811,7 +814,7 @@ Window {
                             active: root.keyIsActive(modelData)
                             repeatable: modelData.repeatable === true
                             isDark: root.isDark
-                            fillScale: root.glassOpacity
+                            fillScale: root.glassFillScale
                             accentColor: root.accent
                             textColor: root.keyTextColor
                             activeTextColor: root.keyActiveTextColor

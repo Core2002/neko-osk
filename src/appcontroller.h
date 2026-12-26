@@ -39,6 +39,7 @@ class AppController : public QObject
     Q_PROPERTY(bool halfSize READ halfSize NOTIFY halfSizeChanged)
     Q_PROPERTY(bool fullKeys READ fullKeys NOTIFY fullKeysChanged)
     Q_PROPERTY(qreal glassOpacity READ glassOpacity NOTIFY glassOpacityChanged)
+    Q_PROPERTY(bool physicalRefraction READ physicalRefraction NOTIFY physicalRefractionChanged)
     Q_PROPERTY(bool shiftHeld READ shiftHeld NOTIFY keyboardStateChanged)
     Q_PROPERTY(bool capsLocked READ capsLocked NOTIFY keyboardStateChanged)
     Q_PROPERTY(bool numLocked READ numLocked NOTIFY keyboardStateChanged)
@@ -58,6 +59,7 @@ public:
     bool halfSize() const { return m_halfSize; }
     bool fullKeys() const { return m_fullKeys; }
     qreal glassOpacity() const;
+    bool physicalRefraction() const { return m_physicalRefraction; }
     bool shiftHeld() const { return m_physicalKeyboard.shiftHeld(); }
     bool capsLocked() const { return m_physicalKeyboard.capsLocked(); }
     bool numLocked() const { return m_physicalKeyboard.numLocked(); }
@@ -87,6 +89,7 @@ signals:
     void halfSizeChanged();
     void fullKeysChanged();
     void glassOpacityChanged();
+    void physicalRefractionChanged();
     void keyboardStateChanged();
 
 private:
@@ -108,6 +111,7 @@ private:
     QString autostartFilePath() const;
     bool writeAutostart(bool enabled);
     void setGlassOpacityLevel(int level);
+    void updateKwinPhysicalRefraction();
 
     KeyInjector m_injector;
     ImeBridge m_ime;
@@ -124,6 +128,7 @@ private:
     QActionGroup *m_glassOpacityGroup = nullptr;
 
     QTimer m_panelTimer;
+    QTimer m_glassRefractionTimer;
     int m_bottomInset = 10;
     int m_windowX = 0;
     int m_windowY = 0;
@@ -146,4 +151,6 @@ private:
     bool m_halfSize = false;
     bool m_fullKeys = false;
     int m_glassOpacityLevel = 2;
+    bool m_physicalRefraction = false;
+    bool m_physicalRefractionForced = false;
 };

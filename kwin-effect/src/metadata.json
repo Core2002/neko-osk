@@ -1,0 +1,9 @@
+{
+    "KPlugin": {
+        "Category": "Appearance",
+        "Name": "Neko Liquid Glass",
+        "Description": "Physical backdrop refraction for the Neko OSK keyboard",
+        "EnabledByDefault": true,
+        "License": "GPL"
+    }
+}

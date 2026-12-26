@@ -3,7 +3,7 @@
 [![Build](https://github.com/Core2002/neko-osk/actions/workflows/build.yml/badge.svg)](https://github.com/Core2002/neko-osk/actions/workflows/build.yml)
 
 一个面向 **KDE Plasma 6 / Wayland / KWin** 的苹果 Liquid Glass 风格屏幕软键盘。
-它通过 LayerShell 默认停靠在底部任务栏上方，可按住顶部栏拖到其他位置，支持 1/2 尺寸和完整 105 键布局，默认使用能看见背景文字的通透玻璃，不抢目标窗口的输入焦点，
+它通过 LayerShell 默认停靠在底部任务栏上方，可按住顶部栏拖到其他位置，支持 1/2 尺寸和完整 105 键布局，默认使用能看见背景文字的通透玻璃，并可选用 KWin 合成器效果实现物理折射，不抢目标窗口的输入焦点，
 并把按键作为普通 evdev 键事件送入系统，因此可以与现有的 fcitx5 中文输入法同时工作。
 
 <p>
@@ -22,7 +22,8 @@
 
 ## 功能
 
-- **通透液态玻璃风格**：默认不使用会遮挡文字的 KWin 背景模糊，以低不透明度渐变、顶部镜面高光、边缘高光、色散光晕和键帽描边呈现玻璃质感；可通过 `NEKO_OSK_ENABLE_BLUR=1` 开启 KWin 磨砂背景模糊。
+- **通透液态玻璃风格**：未启用物理折射效果时，默认不使用会遮挡文字的 KWin 背景模糊，以低不透明度渐变、顶部镜面高光、边缘高光、色散光晕和键帽描边呈现玻璃质感；可通过 `NEKO_OSK_ENABLE_BLUR=1` 开启 KWin 磨砂背景模糊。
+- **物理折射液态玻璃（可选）**：安装 `kwin-effect/` 的 KWin 效果插件后，键盘背后的桌面会经边缘透镜、色散和镜面高光重绘；应用检测到效果加载后会自动降低自身 QML 玻璃填充，让背景折射可见。未安装时回退默认通透玻璃。
 - **鼠标操作**：紧凑布局 64 键、完整布局 105 键；全部按键完整显示、不裁切；支持悬停、按下动效与按键提示。
 - **固定在任务栏上方**：LayerShell 顶层面板，启动时自动避开底部 Plasma 任务栏；在停靠状态下读取面板厚度并每 2 秒轮询一次，面板高度变化后会自动重新停靠。
 - **可拖动**：按住顶部栏（按钮以外区域）即可移动键盘，窗口位置会记住并在下次启动时恢复；双击顶部栏或使用托盘菜单可重新停靠到任务栏上方。拖动被限制在屏幕内，且不会覆盖底部任务栏。
@@ -59,6 +60,7 @@
 - KWin 提供 `zwp_relative_pointer_manager_v1`（拖动窗口；KWin 默认提供）；
 - XWayland / X11 `DISPLAY` 与 XKB（读取物理 Shift 状态；KDE Wayland 默认提供）；
 - 可读的 `/sys/class/leds`（同步 Caps / Num / Scroll Lock LED；缺失时 Caps / Num 尝试回退 XKB）；
+- （可选）物理折射效果插件，需要 KWin OpenGL 合成；详见下文“物理折射液态玻璃”；
 - 安装 LayerShellQt。
 
 构建依赖（Arch / EndeavourOS）：
@@ -69,6 +71,13 @@ sudo pacman -S --needed base-devel qt6-base qt6-declarative qt6-wayland \
 ```
 
 fcitx5 是运行时可选依赖：没有运行时软键盘仍可输入英文，顶部栏会显示“fcitx5 · 待命”，“中/英”键不会生效。
+
+构建可选的 KWin 物理折射效果还需要（Arch / EndeavourOS）：
+
+```bash
+sudo pacman -S --needed base-devel cmake kwin qt6-base qt6-declarative \
+    kconfig kcoreaddons
+```
 
 ## 构建与运行
 
@@ -94,9 +103,37 @@ make -j"$(nproc)"
 ./scripts/uninstall.sh
 ```
 
+### 物理折射液态玻璃（KWin 效果插件）
+
+KWin 提供给普通客户端的 `ext_background_effect_v1` 只能开关背景模糊，不能自定义折射；真正的物理折射由 `kwin-effect/` 里的 KWin 合成器效果完成。安装一次：
+
+```bash
+./scripts/install-kwin-effect.sh
+```
+
+脚本会构建 `neko-liquidglass.so`，以 sudo 安装到 Qt 的 KWin 效果插件目录，在 `kwinrc` 中启用效果，并尝试立即加载。如果当前会话没有立即生效，注销并重新登录 KDE 会话后即可。
+
+安装后，KWin 会在 Neko OSK 窗口背后复制桌面背景并用折射着色器重绘；Neko OSK 通过 KWin D-Bus 检测到 `neko-liquidglass` 已加载后，会自动把 QML 层玻璃填充降到当前“玻璃透明度”档位的 28%，以显示 KWin 折射层；效果未安装或被禁用时，应用自动回到普通通透玻璃。
+
+GitHub Release 的主程序产物不包含需要系统级安装的 KWin 效果；效果需要按本节从源码构建安装。
+
+<p>
+  <img src="docs/preview-refraction.png" alt="KWin 物理折射效果（测试背景）" width="100%">
+</p>
+
+> 物理折射效果示意：KWin 合成器实时复制并折射键盘背后的桌面文字（嵌套 KWin 测试环境；截图不含系统任务栏）。
+
+该效果只匹配窗口类 `neko-osk`，需要 KWin 的 OpenGL 合成。KWin 效果 API 不稳定，升级 KWin 后需要重新运行安装脚本重建插件。卸载：
+
+```bash
+./scripts/uninstall-kwin-effect.sh
+```
+
+详细配置项（`[Effect-neko-liquidglass]`）和限制见 [kwin-effect/README.md](kwin-effect/README.md)。
+
 ## GitHub Actions 自动构建
 
-推送到 `main`、提交 Pull Request、推送 `v*` 标签或在 Actions 页面手动运行工作流时，[build.yml](.github/workflows/build.yml) 会在 Arch Linux 容器内执行 `qmake6` 和 `make`。推送 `v*` 标签时还会自动创建 GitHub Release；标签必须等于 `v<项目版本>`（当前项目版本为 `1.2.0`，因此标签为 `v1.2.0`），否则 Release 步骤会失败。
+推送到 `main`、提交 Pull Request、推送 `v*` 标签或在 Actions 页面手动运行工作流时，[build.yml](.github/workflows/build.yml) 会在 Arch Linux 容器内执行 `qmake6` 和 `make`。推送 `v*` 标签时还会自动创建 GitHub Release；标签必须等于 `v<项目版本>`（当前项目版本为 `1.3.0`，因此标签为 `v1.3.0`），否则 Release 步骤会失败。
 
 - Actions Artifact `neko-osk-<版本>-linux-x86_64`：二进制、`README.md`、`LICENSE`、`build-info.txt`、同名 `.tar.gz` 和 `.sha256`；
 - GitHub Release 附件：原始二进制 `neko-osk`、`.tar.gz` 和 `.sha256`，Release Notes 由 GitHub 自动生成；
@@ -163,6 +200,8 @@ make -j"$(nproc)"
 
 默认的透玻璃由 QML 的半透明层、描边和高光完成，不使用 KWin 模糊；设置 `NEKO_OSK_ENABLE_BLUR=1` 时，背景模糊才由 KWin 的 Blur 特效完成。
 
+开启物理折射后，背景采样和折射由 KWin 在 GPU 上完成，Neko OSK 自身仍使用软件场景图；QML 玻璃填充会自动降低。
+
 可选环境变量：
 
 ```bash
@@ -172,6 +211,10 @@ NEKO_OSK_THEME=light ./neko-osk
 
 # 可选：启用 KWin 磨砂背景模糊（默认关闭，关闭时背景文字更清楚）
 NEKO_OSK_ENABLE_BLUR=1 ./neko-osk
+
+# 调试：强制开启/关闭物理折射渲染模式（默认由 KWin 效果加载状态决定）
+NEKO_OSK_PHYSICAL_REFRACTION=1 ./neko-osk
+NEKO_OSK_PHYSICAL_REFRACTION=0 ./neko-osk
 
 # 开启背景色团缓慢漂移（默认关闭；软件渲染下会明显增加 CPU 占用）
 NEKO_OSK_AMBIENT_MOTION=1 ./neko-osk
@@ -189,7 +232,7 @@ protocols/
   relative-pointer-unstable-v1.xml  拖动所需的相对指针协议（MIT）
 src/
   main.cpp                      QApplication、单实例、软件场景图、装载 QML
-  appcontroller.{h,cpp}         窗口、LayerShell、拖动与位置、尺寸/布局模式、托盘、固定/自启动、物理键盘状态桥接、主题、玻璃透明度
+  appcontroller.{h,cpp}         窗口、LayerShell、拖动与位置、尺寸/布局模式、托盘、固定/自启动、物理键盘状态桥接、主题、玻璃透明度、KWin 折射检测
   keyinjector.{h,cpp}           通过 fake-input 发送 evdev 键事件
   imebridge.{h,cpp}             fcitx5 D-Bus 状态查询与切换
   physicalkeyboard.{h,cpp}      物理键盘 Shift/Caps/Num/Scroll 状态读取
@@ -201,8 +244,13 @@ src/
   GlassKey.qml                  单个玻璃键帽（内边距、字号和文字描边随尺寸缩放）
   HeaderButton.qml              顶部栏玻璃按钮
 assets/                         图标与色团贴图
+kwin-effect/                    可选 KWin 物理折射效果（GPL-3.0-or-later）
+  src/                          效果源码、工厂、着色器、资源
+  README.md                     构建、安装与效果配置说明
 scripts/install.sh              用户级安装脚本
 scripts/uninstall.sh            卸载脚本
+scripts/install-kwin-effect.sh  构建、安装并加载 KWin 物理折射效果
+scripts/uninstall-kwin-effect.sh  卸载 KWin 物理折射效果
 docs/                           预览图
 ```
 
@@ -212,6 +260,7 @@ docs/                           预览图
 - **位置避让**：解析 `plasma-org.kde.plasma.desktop-appletsrc` 与 `plasmashellrc` 中的面板 `location` / `thickness`，底部任务栏高度 + 8 px 间距；
 - **拖动**：通过相对指针协议获取不受窗口移动影响的鼠标位移，直接提交 `wl_surface` 应用新的 margins，因此静态界面不需要为每个拖动帧重绘；位置、“停靠/手动”模式以及尺寸/键盘布局状态写入 QSettings；
 - **可选真实模糊**：设置 `NEKO_OSK_ENABLE_BLUR=1` 时绑定 `ext_background_effect_manager_v1`，为窗口表面提交 `wl_region` 模糊区域；默认不启用，以便背景文字透过玻璃可见；
+- **物理折射**：可选的 `kwin-effect` 在 KWin 合成阶段复制键盘背后背景，用边缘透镜 shader 重绘并叠加色散/镜面高光；应用通过 `org.kde.KWin /Effects` 的 `isEffectLoaded("neko-liquidglass")` 检测效果，并在 QML 中降低玻璃填充；可通过 `NEKO_OSK_PHYSICAL_REFRACTION=0/1` 强制覆盖；
 - **物理键盘同步**：每 50 ms 读取 `/sys/class/leds` 中的 Caps/Num/Scroll LED 状态，并通过 XWayland/XKB 读取物理 Shift；软 Caps/Num/ScrLk 发送真实锁定键，Caps/Shift 标签随物理状态更新；
 - **按键注入**：独立 Wayland 连接；`authenticate` 后按 `Ctrl/Alt/Meta/Shift` 顺序按下修饰键，按下并释放键码，延迟 20 ms 释放修饰键，避免 Chromium 等应用忽略组合键；
 - **两套键盘布局**：紧凑布局为 5 行、每行 15 个单位；完整布局为 6 行、23 个单位，使用带 `x/y/w/h` 的按键模型，数字小键盘的 `+` 和 `Enter` 跨两行；
@@ -227,7 +276,8 @@ docs/                           预览图
 - `½` 模式保持顶部栏按钮为默认可点击大小；同时开启 `½` 与 `全键` 时完整键盘会非常紧凑、键帽文字很小，建议完整键盘使用默认大小。
 - 目前主要面向单屏 + 底部任务栏；多屏时会显示在主屏，面板高度只读取全局配置；任务栏不在底部时，键盘仍然贴在屏幕底边。
 - 只有 `Backspace` 支持按住连发，其他按键不连发。
-- 默认的透玻璃不启用 KWin 模糊（`ext_background_effect_v1` 只能开关模糊，不能由客户端设置模糊半径或折射着色器）；设置 `NEKO_OSK_ENABLE_BLUR=1` 可启用 KWin 磨砂背景模糊。真正的折射玻璃需要另配 KWin 合成器效果插件。
+- 默认的 QML 玻璃不启用 KWin 模糊；设置 `NEKO_OSK_ENABLE_BLUR=1` 可启用 KWin 磨砂背景模糊。物理折射需要按上文安装 KWin 效果插件；该插件只支持 KWin 的 OpenGL 合成，且 KWin 效果 API 不稳定，升级 KWin 后需要重新构建。
+- 物理折射效果按窗口类 `neko-osk` 匹配；如果 KWin 侧窗口类发生变化，应用会自动回退默认玻璃，需要在 `[Effect-neko-liquidglass]` 中调整 `MatchClass`。
 - 物理 Shift 状态通过 XWayland/X11 XKB 读取；如果没有 XWayland，Caps/Num/Scroll 仍可通过 LED 同步，但 Shift 仅保留软键盘的粘滞高亮。
 - Caps/Num/Scroll 指示灯依赖系统 `/sys/class/leds`；没有对应 LED 时 Caps/Num 尝试回退到 XKB，ScrollLock 无法检测。
 - 拖动依赖 KWin 的 `zwp_relative_pointer_manager_v1`；如果该协议不可用，键盘仍能固定停靠和输入，但无法拖动。
@@ -244,4 +294,5 @@ docs/                           预览图
 - `protocols/fake-input.xml` 及其生成的绑定来自 KDE `plasma-wayland-protocols`，许可为 LGPL-2.1-or-later；
 - `protocols/ext-background-effect-v1.xml` 及其生成的绑定来自 `wayland-protocols`，许可为 MIT；
 - `protocols/relative-pointer-unstable-v1.xml` 及其生成的绑定来自 `wayland-protocols`，许可为 MIT；
+- `kwin-effect/` 是从 [liquid-de/liquid-glass-kwin-effect-dock-demo](https://github.com/liquid-de/liquid-glass-kwin-effect-dock-demo) 适配的 KWin 合成器效果组件，按 **GPL-3.0-or-later** 发布，详见 [kwin-effect/LICENSE](kwin-effect/LICENSE) 和 [kwin-effect/README.md](kwin-effect/README.md)；它与 MIT 应用代码分开构建和安装；
 - 运行期动态链接 KDE LayerShellQt（LGPL）。

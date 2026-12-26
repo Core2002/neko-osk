@@ -9,3 +9,6 @@ neko-osk
 
 # Local test/probe artifacts
 .cache/
+
+# KWin effect build output
+kwin-effect/build/

@@ -8,6 +8,8 @@
 #include <QAction>
 #include <QActionGroup>
 #include <QCoreApplication>
+#include <QDBusConnection>
+#include <QDBusMessage>
 #include <QDebug>
 #include <QDir>
 #include <QFile>
@@ -133,6 +135,24 @@ AppController::AppController(QObject *parent)
     m_panelTimer.setInterval(2000);
     connect(&m_panelTimer, &QTimer::timeout, this, &AppController::updatePanelInset);
 
+    const QString refraction = qEnvironmentVariable("NEKO_OSK_PHYSICAL_REFRACTION")
+                                   .trimmed().toLower();
+    if (refraction == QLatin1String("1") || refraction == QLatin1String("true")
+        || refraction == QLatin1String("yes") || refraction == QLatin1String("on")) {
+        m_physicalRefractionForced = true;
+        m_physicalRefraction = true;
+    } else if (refraction == QLatin1String("0") || refraction == QLatin1String("false")
+               || refraction == QLatin1String("no") || refraction == QLatin1String("off")) {
+        m_physicalRefractionForced = true;
+        m_physicalRefraction = false;
+    } else {
+        updateKwinPhysicalRefraction();
+        m_glassRefractionTimer.setInterval(2000);
+        connect(&m_glassRefractionTimer, &QTimer::timeout,
+                this, &AppController::updateKwinPhysicalRefraction);
+        m_glassRefractionTimer.start();
+    }
+
     createTray();
 }
 
@@ -257,6 +277,30 @@ bool AppController::pinned() const
 qreal AppController::glassOpacity() const
 {
     return glassOpacityLevels().at(m_glassOpacityLevel).scale;
+}
+
+void AppController::updateKwinPhysicalRefraction()
+{
+    if (m_physicalRefractionForced) {
+        return;
+    }
+
+    QDBusMessage request = QDBusMessage::createMethodCall(
+        QStringLiteral("org.kde.KWin"), QStringLiteral("/Effects"),
+        QStringLiteral("org.kde.kwin.Effects"), QStringLiteral("isEffectLoaded"));
+    request << QStringLiteral("neko-liquidglass");
+    const QDBusMessage reply = QDBusConnection::sessionBus().call(
+        request, QDBus::Block, 200);
+
+    bool loaded = false;
+    if (reply.type() == QDBusMessage::ReplyMessage && !reply.arguments().isEmpty()) {
+        loaded = reply.arguments().constFirst().toBool();
+    }
+    if (loaded == m_physicalRefraction) {
+        return;
+    }
+    m_physicalRefraction = loaded;
+    emit physicalRefractionChanged();
 }
 
 bool AppController::writeAutostart(bool enabled)
