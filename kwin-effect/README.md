@@ -36,9 +36,9 @@ sudo pacman -S --needed base-devel cmake kwin qt6-base qt6-declarative kconfig k
 1. 构建 `kwin/effects/plugins/neko-liquidglass.so`；
 2. 安装到 `$(qmake6 -query QT_INSTALL_PLUGINS)/kwin/effects/plugins/`（需要 sudo）；
 3. 在 `kwinrc` 中启用效果并设置 `MatchClass=neko-osk`；
-4. 尝试通过 KWin D-Bus 立即加载效果。
+4. 如果当前 KWin 尚未加载该效果，则通过 D-Bus 立即加载。
 
-如果效果没有立即加载，请注销并重新登录 KDE 会话。Neko OSK 会在约 2 秒内检测到效果；如果应用已经运行，也可以重启应用。
+如果 KWin 当前已经加载过旧版效果，安装脚本会卸载旧效果并提示你注销并重新登录。KWin 不能可靠地在运行中热替换一个已经加载的效果插件代码；注销并重新登录（或重启 KWin）后，新版本才会由 `kwinrc` 重新加载。重新登录后无需再次运行安装脚本。Neko OSK 会在约 2 秒内检测到效果；如果应用已经运行，重启应用即可。
 
 卸载：
 
@@ -80,6 +80,7 @@ qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.reconfigureEffect neko-liquidg
 
 - 只在 KWin 使用 OpenGL 合成时可用；`supported()` 会在非 OpenGL 合成环境下拒绝加载；
 - KWin 效果 API 不稳定，升级 KWin 后必须重新构建本插件；
+- 更新插件代码后必须注销并重新登录 KDE 会话（或重启 KWin），KWin 不会可靠地热替换已加载的效果插件；
 - 效果只匹配窗口类包含 `neko-osk` 的窗口；若 KWin 侧窗口类改变，请调整 `MatchClass`；
 - 物理折射与可选的 KWin 磨砂模糊（`NEKO_OSK_ENABLE_BLUR=1`）是两套效果；如需清晰折射，建议不要同时开启；
 - 键帽玻璃依赖应用写入的运行期几何文件；如果应用与 KWin 使用了不同的 `XDG_RUNTIME_DIR`，键帽会只显示整窗玻璃而不会单独折射；

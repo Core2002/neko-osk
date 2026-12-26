@@ -112,7 +112,7 @@ KWin 提供给普通客户端的 `ext_background_effect_v1` 只能开关背景�
 ./scripts/install-kwin-effect.sh
 ```
 
-脚本会构建 `neko-liquidglass.so`，以 sudo 安装到 Qt 的 KWin 效果插件目录，在 `kwinrc` 中启用效果，并尝试立即加载。如果当前会话没有立即生效，注销并重新登录 KDE 会话后即可。
+脚本会构建 `neko-liquidglass.so`，以 sudo 安装到 Qt 的 KWin 效果插件目录，并在 `kwinrc` 中启用效果。首次安装时会在当前 KWin 中立即加载；如果 KWin 当前已经加载过旧版效果，脚本不会假装热更新成功：它会卸载旧效果，并提示你注销并重新登录。KWin 不能在运行中可靠地热替换已加载的效果插件代码，只重启 Neko OSK 不够。
 
 安装后，KWin 会在 Neko OSK 窗口背后复制桌面背景并用折射着色器重绘；Neko OSK 通过 KWin D-Bus 检测到 `neko-liquidglass` 已加载后，会自动把 QML 层玻璃填充降到当前“玻璃透明度”档位的 28%，以显示 KWin 折射层；效果未安装或被禁用时，应用自动回到普通通透玻璃。
 
@@ -290,6 +290,7 @@ docs/                           预览图
 - 只有 `Backspace` 支持按住连发，其他按键不连发。
 - 默认的 QML 玻璃不启用 KWin 模糊；设置 `NEKO_OSK_ENABLE_BLUR=1` 可启用 KWin 磨砂背景模糊。物理折射需要按上文安装 KWin 效果插件；该插件只支持 KWin 的 OpenGL 合成，且 KWin 效果 API 不稳定，升级 KWin 后需要重新构建。
 - 物理折射效果按窗口类 `neko-osk` 匹配；如果 KWin 侧窗口类发生变化，应用会自动回退默认玻璃，需要在 `[Effect-neko-liquidglass]` 中调整 `MatchClass`。
+- 更新 KWin 物理折射插件后，必须注销并重新登录 KDE Wayland 会话（或重启 KWin）才能让 KWin 加载新插件代码；仅重新加载效果或重启 Neko OSK 不够。
 - 动态文字对比度依赖已加载的 KWin 物理折射效果；效果未安装或未加载时，应用只能使用主题配色和高对比度描边，不会按局部背景采样。
 - 物理 Shift 状态通过 XWayland/X11 XKB 读取；如果没有 XWayland，Caps/Num/Scroll 仍可通过 LED 同步，但 Shift 仅保留软键盘的粘滞高亮。
 - Caps/Num/Scroll 指示灯依赖系统 `/sys/class/leds`；没有对应 LED 时 Caps/Num 尝试回退到 XKB，ScrollLock 无法检测。

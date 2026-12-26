@@ -30,6 +30,14 @@ if [[ -z "$qt_plugins" ]]; then
     exit 1
 fi
 
+loaded_before=false
+if command -v qdbus6 >/dev/null 2>&1; then
+    if [[ "$(qdbus6 org.kde.KWin /Effects \
+        org.kde.kwin.Effects.isEffectLoaded neko-liquidglass 2>/dev/null || true)" == "true" ]]; then
+        loaded_before=true
+    fi
+fi
+
 sudo install -Dm755 "$plugin" "$target"
 
 if command -v kwriteconfig6 >/dev/null 2>&1; then
@@ -40,13 +48,22 @@ fi
 
 if command -v qdbus6 >/dev/null 2>&1; then
     qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect neko-liquidglass >/dev/null 2>&1 || true
+fi
+
+if [[ "$loaded_before" == "true" ]]; then
+    cat <<'EOF'
+KWin 当前会话已经加载过旧版 neko-liquidglass。KWin 不会可靠地热替换已加载的效果插件代码。
+旧效果已从当前 KWin 卸载；请注销当前 KDE 会话并重新登录（或重启 KWin），新版本会由 kwinrc 自动加载。
+重启 KWin 后无需再次运行本脚本。重启之前，按键折射和文字自适应不会生效。
+EOF
+elif command -v qdbus6 >/dev/null 2>&1; then
     if qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect neko-liquidglass >/dev/null 2>&1; then
         echo "KWin 物理折射效果已安装并加载。"
     else
         echo "效果已安装；如果当前会话未加载，请注销并重新登录（或重启 KWin）后生效。"
     fi
 else
-    echo "效果已安装；请重新登录 KWin 会话后生效。"
+    echo "效果已安装；请注销并重新登录 KWin 会话后生效。"
 fi
 
-echo "Neko OSK 会在约 2 秒内检测到物理折射效果并切换渲染；如果应用仍在运行且未切换，请重启应用。"
+echo "重启 KWin 后重新启动 Neko OSK；应用约 2 秒内会检测到效果并切换渲染。"

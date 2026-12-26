@@ -65,8 +65,11 @@ int main(int argc, char **argv)
                    << server.errorString();
     }
 
-    QQmlApplicationEngine engine;
+    // The controller must outlive the QML engine. If the engine is destroyed
+    // after the controller, its bindings evaluate with backend == null during
+    // teardown and flood the log with "Cannot read property ... of null".
     AppController controller;
+    QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty(QStringLiteral("backend"), &controller);
     engine.load(QUrl(QStringLiteral("qrc:/qml/Main.qml")));
     if (engine.rootObjects().isEmpty()) {
