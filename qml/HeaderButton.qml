@@ -9,6 +9,7 @@ Item {
     property bool active: false
     property bool isDark: false
     property real fillScale: 1.0
+    property int contrastMode: -1
     property color accentColor: "#3478f6"
     property color textColor: "#13243a"
     property color activeTextColor: "#ffffff"
@@ -20,6 +21,30 @@ Item {
     readonly property bool hovered: area.containsMouse
     readonly property bool pressed: area.pressed
     readonly property real radiusValue: height / 2
+    readonly property color resolvedTextColor: {
+        if (root.active) {
+            return root.activeTextColor
+        }
+        if (root.contrastMode === 1) {
+            return "#f8fbff"
+        }
+        if (root.contrastMode === 0) {
+            return "#07111f"
+        }
+        return root.textColor
+    }
+    readonly property color resolvedOutlineColor: {
+        if (root.active) {
+            return Qt.rgba(0, 0, 0, 0.80)
+        }
+        if (root.contrastMode === 1) {
+            return Qt.rgba(0, 0, 0, 0.94)
+        }
+        if (root.contrastMode === 0) {
+            return Qt.rgba(1, 1, 1, 0.96)
+        }
+        return root.isDark ? Qt.rgba(0, 0, 0, 0.88) : Qt.rgba(1, 1, 1, 0.92)
+    }
 
     implicitWidth: 58
     implicitHeight: 26
@@ -77,7 +102,9 @@ Item {
         anchors.centerIn: parent
         anchors.verticalCenterOffset: root.labelOffsetY
         text: root.label
-        color: root.active ? root.activeTextColor : root.textColor
+        color: root.resolvedTextColor
+        style: Text.Outline
+        styleColor: root.resolvedOutlineColor
         font.family: "Noto Sans CJK SC"
         font.pixelSize: root.fontSize
         font.weight: Font.DemiBold

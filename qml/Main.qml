@@ -24,6 +24,10 @@ Window {
     readonly property color textColor: isDark ? "#f3f8ff" : "#13243a"
     readonly property color keyTextColor: isDark ? "#f3f8ff" : "#13243a"
     readonly property color keyActiveTextColor: "#ffffff"
+    readonly property color adaptiveLightTextColor: "#f8fbff"
+    readonly property color adaptiveDarkTextColor: "#07111f"
+    readonly property color adaptiveLightTextOutlineColor: Qt.rgba(0, 0, 0, 0.94)
+    readonly property color adaptiveDarkTextOutlineColor: Qt.rgba(1, 1, 1, 0.96)
 
     // ---------------------------------------------------------------- layout
     readonly property int sidePad: 18
@@ -611,11 +615,17 @@ Window {
                     }
 
                     Text {
+                        objectName: "oskAdaptiveText"
+                        property int contrastMode: -1
                         text: "Neko 软键盘"
-                        color: root.textColor
+                        color: contrastMode === 1 ? root.adaptiveLightTextColor
+                               : contrastMode === 0 ? root.adaptiveDarkTextColor
+                               : root.textColor
                         style: Text.Outline
-                        styleColor: root.isDark ? Qt.rgba(0, 0, 0, 0.80)
-                                                : Qt.rgba(1, 1, 1, 0.88)
+                        styleColor: contrastMode === 1 ? root.adaptiveLightTextOutlineColor
+                                    : contrastMode === 0 ? root.adaptiveDarkTextOutlineColor
+                                    : (root.isDark ? Qt.rgba(0, 0, 0, 0.88)
+                                                   : Qt.rgba(1, 1, 1, 0.92))
                         anchors.verticalCenter: parent.verticalCenter
                         font.family: "Noto Sans CJK SC"
                         font.pixelSize: 14
@@ -648,9 +658,18 @@ Window {
                             }
 
                             Text {
+                                objectName: "oskAdaptiveText"
+                                property int contrastMode: -1
                                 text: root.imeStatusText
-                                color: root.textColor
-                                opacity: 0.86
+                                color: contrastMode === 1 ? root.adaptiveLightTextColor
+                                       : contrastMode === 0 ? root.adaptiveDarkTextColor
+                                       : root.textColor
+                                style: Text.Outline
+                                styleColor: contrastMode === 1 ? root.adaptiveLightTextOutlineColor
+                                            : contrastMode === 0 ? root.adaptiveDarkTextOutlineColor
+                                            : (root.isDark ? Qt.rgba(0, 0, 0, 0.88)
+                                                           : Qt.rgba(1, 1, 1, 0.92))
+                                opacity: 0.95
                                 font.family: "Noto Sans CJK SC"
                                 font.pixelSize: 11
                                 font.weight: Font.Medium
@@ -667,6 +686,7 @@ Window {
                     spacing: 6
 
                     HeaderButton {
+                        objectName: "oskAdaptiveButton"
                         width: 22
                         height: 22
                         label: "◐"
@@ -680,6 +700,7 @@ Window {
                     }
 
                     HeaderButton {
+                        objectName: "oskAdaptiveButton"
                         width: 22
                         height: 22
                         label: root.halfSize ? "1×" : "½"
@@ -696,6 +717,7 @@ Window {
                     }
 
                     HeaderButton {
+                        objectName: "oskAdaptiveButton"
                         width: 30
                         height: 22
                         label: "全键"
@@ -712,6 +734,7 @@ Window {
                     }
 
                     HeaderButton {
+                        objectName: "oskAdaptiveButton"
                         visible: backend.trayAvailable
                         width: 22
                         height: 22

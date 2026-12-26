@@ -7,7 +7,11 @@
 
 #include <QObject>
 #include <QPointer>
+#include <QQuickItem>
 #include <QTimer>
+#include <QVector>
+
+#include <QByteArray>
 
 #include <cstdint>
 #include <memory>
@@ -113,6 +117,7 @@ private:
     void setGlassOpacityLevel(int level);
     void updateKwinPhysicalRefraction();
     void exportKeyGeometry();
+    void applyContrastModes();
 
     KeyInjector m_injector;
     ImeBridge m_ime;
@@ -130,6 +135,7 @@ private:
 
     QTimer m_panelTimer;
     QTimer m_glassRefractionTimer;
+    QTimer m_contrastPollTimer;
     int m_bottomInset = 10;
     int m_windowX = 0;
     int m_windowY = 0;
@@ -154,4 +160,9 @@ private:
     int m_glassOpacityLevel = 2;
     bool m_physicalRefraction = false;
     bool m_physicalRefractionForced = false;
+
+    QString m_keyGeometryGeneration;
+    QByteArray m_keyGeometrySignature;
+    QByteArray m_contrastFeedbackCache;
+    QVector<QPointer<QQuickItem>> m_contrastItems;
 };

@@ -24,6 +24,7 @@
 
 - **通透液态玻璃风格**：未启用物理折射效果时，默认不使用会遮挡文字的 KWin 背景模糊，以低不透明度渐变、顶部镜面高光、边缘高光、色散光晕和键帽描边呈现玻璃质感；可通过 `NEKO_OSK_ENABLE_BLUR=1` 开启 KWin 磨砂背景模糊。
 - **物理折射液态玻璃（可选）**：安装 `kwin-effect/` 的 KWin 效果插件后，键盘背后的桌面会经边缘透镜、色散和镜面高光重绘；整块面板和每个键帽都会分别绘制自己的折射玻璃。应用检测到效果加载后会自动降低自身 QML 玻璃填充，让背景折射可见。未安装时回退默认通透玻璃。
+- **自适应文字对比度**：物理折射效果会采样每个键帽、标题、状态文字和顶部按钮背后的实际背景亮度，应用据此动态切换文字填充色和描边色：亮背景用暗字+亮描边，暗背景用亮字+暗描边；背景一半黑一半白或动态变化时，不同区域会分别选色。
 - **鼠标操作**：紧凑布局 64 键、完整布局 105 键；全部按键完整显示、不裁切；支持悬停、按下动效与按键提示。
 - **固定在任务栏上方**：LayerShell 顶层面板，启动时自动避开底部 Plasma 任务栏；在停靠状态下读取面板厚度并每 2 秒轮询一次，面板高度变化后会自动重新停靠。
 - **可拖动**：按住顶部栏（按钮以外区域）即可移动键盘，窗口位置会记住并在下次启动时恢复；双击顶部栏或使用托盘菜单可重新停靠到任务栏上方。拖动被限制在屏幕内，且不会覆盖底部任务栏。
@@ -117,6 +118,8 @@ KWin 提供给普通客户端的 `ext_background_effect_v1` 只能开关背景�
 
 开启物理折射时，应用还会把当前布局中每个键帽的矩形写入运行期目录（`$XDG_RUNTIME_DIR/neko-osk-keys.json`）。KWin 效果按这些矩形为每个键帽分别绘制同一套玻璃材质；键帽边缘的默认折射范围比整窗小（`KeyBezelWidth=16`、`KeyRefraction=5`，整窗为 `160` / `32`），可在 `kwinrc` 中调整。
 
+KWin 效果还会周期性采样键帽、标题、状态文字和顶部按钮背后的背景亮度，并把结果回传应用；应用据此为每个区域动态选择文字填充色和描边色。亮背景选用深色文字+亮色描边，暗背景选用亮色文字+深色描边；采样约每 0.35 秒更新一次，并带有迟滞以避免在明暗交界处来回闪烁。未加载 KWin 效果时，应用仍使用主题配色和高对比度描边作为回退。
+
 GitHub Release 的主程序产物不包含需要系统级安装的 KWin 效果；效果需要按本节从源码构建安装。
 
 <p>
@@ -124,6 +127,12 @@ GitHub Release 的主程序产物不包含需要系统级安装的 KWin 效果�
 </p>
 
 > 物理折射效果示意：KWin 合成器实时复制并折射键盘背后的桌面文字；面板与每个键帽各自拥有一块折射玻璃（嵌套 KWin 测试环境；截图不含系统任务栏）。
+
+<p>
+  <img src="docs/preview-adaptive.png" alt="半黑半白背景下的自适应文字对比度" width="100%">
+</p>
+
+> 自适应文字对比度示意：背景左侧为黑色、右侧为白色，左侧使用亮色文字/暗色描边，右侧使用暗色文字/亮色描边（嵌套 KWin 测试环境；截图不含系统任务栏）。
 
 该效果只匹配窗口类 `neko-osk`，需要 KWin 的 OpenGL 合成。KWin 效果 API 不稳定，升级 KWin 后需要重新运行安装脚本重建插件。卸载：
 
@@ -202,7 +211,7 @@ GitHub Release 的主程序产物不包含需要系统级安装的 KWin 效果�
 
 默认的透玻璃由 QML 的半透明层、描边和高光完成，不使用 KWin 模糊；设置 `NEKO_OSK_ENABLE_BLUR=1` 时，背景模糊才由 KWin 的 Blur 特效完成。
 
-开启物理折射后，背景采样和折射由 KWin 在 GPU 上完成，Neko OSK 自身仍使用软件场景图；QML 玻璃填充会自动降低。
+开启物理折射后，背景采样和折射由 KWin 在 GPU 上完成，Neko OSK 自身仍使用软件场景图；QML 玻璃填充会自动降低。文字对比度采样约每 0.35 秒回读一次窗口背景，同样在 KWin 合成器进程中完成。
 
 可选环境变量：
 
@@ -234,7 +243,7 @@ protocols/
   relative-pointer-unstable-v1.xml  拖动所需的相对指针协议（MIT）
 src/
   main.cpp                      QApplication、单实例、软件场景图、装载 QML
-  appcontroller.{h,cpp}         窗口、LayerShell、拖动与位置、尺寸/布局模式、托盘、固定/自启动、物理键盘状态桥接、主题、玻璃透明度、KWin 折射检测、键帽几何导出
+  appcontroller.{h,cpp}         窗口、LayerShell、拖动与位置、尺寸/布局模式、托盘、固定/自启动、物理键盘状态桥接、主题、玻璃透明度、KWin 折射检测、键帽几何与文字对比度采样
   keyinjector.{h,cpp}           通过 fake-input 发送 evdev 键事件
   imebridge.{h,cpp}             fcitx5 D-Bus 状态查询与切换
   physicalkeyboard.{h,cpp}      物理键盘 Shift/Caps/Num/Scroll 状态读取
@@ -263,6 +272,7 @@ docs/                           预览图
 - **拖动**：通过相对指针协议获取不受窗口移动影响的鼠标位移，直接提交 `wl_surface` 应用新的 margins，因此静态界面不需要为每个拖动帧重绘；位置、“停靠/手动”模式以及尺寸/键盘布局状态写入 QSettings；
 - **可选真实模糊**：设置 `NEKO_OSK_ENABLE_BLUR=1` 时绑定 `ext_background_effect_manager_v1`，为窗口表面提交 `wl_region` 模糊区域；默认不启用，以便背景文字透过玻璃可见；
 - **物理折射**：可选的 `kwin-effect` 在 KWin 合成阶段复制键盘背后背景，用边缘透镜 shader 重绘并叠加色散/镜面高光；应用通过 `org.kde.KWin /Effects` 的 `isEffectLoaded("neko-liquidglass")` 检测效果，并在 QML 中降低玻璃填充；键帽矩形由 QML 布局导出给效果，每块键帽单独绘制折射玻璃；可通过 `NEKO_OSK_PHYSICAL_REFRACTION=0/1` 强制覆盖；
+- **自适应文字对比度**：KWin 效果按文字采样区域带回背景亮度，应用通过 `contrastMode` 在亮字/暗字及对应描边之间切换；背景变化时反馈文件更新，QML 颜色随之刷新；
 - **物理键盘同步**：每 50 ms 读取 `/sys/class/leds` 中的 Caps/Num/Scroll LED 状态，并通过 XWayland/XKB 读取物理 Shift；软 Caps/Num/ScrLk 发送真实锁定键，Caps/Shift 标签随物理状态更新；
 - **按键注入**：独立 Wayland 连接；`authenticate` 后按 `Ctrl/Alt/Meta/Shift` 顺序按下修饰键，按下并释放键码，延迟 20 ms 释放修饰键，避免 Chromium 等应用忽略组合键；
 - **两套键盘布局**：紧凑布局为 5 行、每行 15 个单位；完整布局为 6 行、23 个单位，使用带 `x/y/w/h` 的按键模型，数字小键盘的 `+` 和 `Enter` 跨两行；
@@ -280,6 +290,7 @@ docs/                           预览图
 - 只有 `Backspace` 支持按住连发，其他按键不连发。
 - 默认的 QML 玻璃不启用 KWin 模糊；设置 `NEKO_OSK_ENABLE_BLUR=1` 可启用 KWin 磨砂背景模糊。物理折射需要按上文安装 KWin 效果插件；该插件只支持 KWin 的 OpenGL 合成，且 KWin 效果 API 不稳定，升级 KWin 后需要重新构建。
 - 物理折射效果按窗口类 `neko-osk` 匹配；如果 KWin 侧窗口类发生变化，应用会自动回退默认玻璃，需要在 `[Effect-neko-liquidglass]` 中调整 `MatchClass`。
+- 动态文字对比度依赖已加载的 KWin 物理折射效果；效果未安装或未加载时，应用只能使用主题配色和高对比度描边，不会按局部背景采样。
 - 物理 Shift 状态通过 XWayland/X11 XKB 读取；如果没有 XWayland，Caps/Num/Scroll 仍可通过 LED 同步，但 Shift 仅保留软键盘的粘滞高亮。
 - Caps/Num/Scroll 指示灯依赖系统 `/sys/class/leds`；没有对应 LED 时 Caps/Num 尝试回退到 XKB，ScrollLock 无法检测。
 - 拖动依赖 KWin 的 `zwp_relative_pointer_manager_v1`；如果该协议不可用，键盘仍能固定停靠和输入，但无法拖动。

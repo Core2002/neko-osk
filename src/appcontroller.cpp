@@ -19,6 +19,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QJsonParseError>
 #include <QMenu>
 #include <QPalette>
 #include <QSaveFile>
@@ -32,6 +33,7 @@
 #include <QWindow>
 #include <QtMath>
 #include <QQuickItem>
+#include <QUuid>
 
 #include <cstring>
 
@@ -88,13 +90,23 @@ void clampWindowPosition(int &x, int &y, const QSize &screenSize, const QSize &w
     y = qBound(0, y, maxY);
 }
 
-QString keyGeometryFilePath()
+QString runtimeDirectory()
 {
     QString runtimeDir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
     if (runtimeDir.isEmpty()) {
         runtimeDir = QDir::tempPath();
     }
-    return runtimeDir + QStringLiteral("/neko-osk-keys.json");
+    return runtimeDir;
+}
+
+QString keyGeometryFilePath()
+{
+    return runtimeDirectory() + QStringLiteral("/neko-osk-keys.json");
+}
+
+QString contrastFeedbackFilePath()
+{
+    return runtimeDirectory() + QStringLiteral("/neko-osk-contrast.json");
 }
 
 bool isEffectivelyVisible(const QQuickItem *item, const QQuickItem *windowContent)
@@ -119,6 +131,22 @@ void collectKeyItems(QQuickItem *item, QVector<QQuickItem *> &keys)
     const auto children = item->childItems();
     for (QQuickItem *child : children) {
         collectKeyItems(child, keys);
+    }
+}
+
+void collectAdaptiveItems(QQuickItem *item, QVector<QQuickItem *> &items)
+{
+    if (!item) {
+        return;
+    }
+    const QString name = item->objectName();
+    if (name == QLatin1String("oskAdaptiveText")
+        || name == QLatin1String("oskAdaptiveButton")) {
+        items.append(item);
+    }
+    const auto children = item->childItems();
+    for (QQuickItem *child : children) {
+        collectAdaptiveItems(child, items);
     }
 }
 } // namespace
@@ -190,6 +218,10 @@ AppController::AppController(QObject *parent)
                 this, &AppController::updateKwinPhysicalRefraction);
         m_glassRefractionTimer.start();
     }
+
+    m_contrastPollTimer.setInterval(250);
+    connect(&m_contrastPollTimer, &QTimer::timeout, this, &AppController::applyContrastModes);
+    m_contrastPollTimer.start();
 
     createTray();
 }
@@ -470,6 +502,8 @@ void AppController::exportKeyGeometry()
     collectKeyItems(m_window->contentItem(), items);
 
     QJsonArray keys;
+    QJsonArray samples;
+    QVector<QPointer<QQuickItem>> sampleItems;
     for (QQuickItem *item : items) {
         if (!isEffectivelyVisible(item, m_window->contentItem())) {
             continue;
@@ -487,19 +521,103 @@ void AppController::exportKeyGeometry()
         key.insert(QStringLiteral("h"), h);
         key.insert(QStringLiteral("r"), item->property("keyRadius").toDouble());
         keys.append(key);
+
+        QJsonObject sample;
+        sample.insert(QStringLiteral("x"), pos.x() + w * 0.12);
+        sample.insert(QStringLiteral("y"), pos.y() + h * 0.15);
+        sample.insert(QStringLiteral("w"), w * 0.76);
+        sample.insert(QStringLiteral("h"), h * 0.65);
+        samples.append(sample);
+        sampleItems.append(item);
+    }
+
+    QVector<QQuickItem *> adaptiveItems;
+    collectAdaptiveItems(m_window->contentItem(), adaptiveItems);
+    for (QQuickItem *item : adaptiveItems) {
+        if (!isEffectivelyVisible(item, m_window->contentItem())) {
+            continue;
+        }
+        const qreal w = item->width();
+        const qreal h = item->height();
+        if (w <= 0 || h <= 0) {
+            continue;
+        }
+        const QPointF pos = item->mapToItem(m_window->contentItem(), QPointF(0, 0));
+        QJsonObject sample;
+        sample.insert(QStringLiteral("x"), pos.x());
+        sample.insert(QStringLiteral("y"), pos.y());
+        sample.insert(QStringLiteral("w"), w);
+        sample.insert(QStringLiteral("h"), h);
+        samples.append(sample);
+        sampleItems.append(item);
     }
 
     QJsonObject root;
     root.insert(QStringLiteral("width"), m_window->width());
     root.insert(QStringLiteral("height"), m_window->height());
     root.insert(QStringLiteral("keys"), keys);
+    root.insert(QStringLiteral("samples"), samples);
+
+    const QByteArray signature = QJsonDocument(root).toJson(QJsonDocument::Compact);
+    if (signature == m_keyGeometrySignature) {
+        return;
+    }
+    const QString generation = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    root.insert(QStringLiteral("generation"), generation);
 
     QSaveFile file(keyGeometryFilePath());
     if (!file.open(QIODevice::WriteOnly)) {
         return;
     }
     file.write(QJsonDocument(root).toJson(QJsonDocument::Compact));
-    file.commit();
+    if (!file.commit()) {
+        return;
+    }
+    m_keyGeometrySignature = signature;
+    m_keyGeometryGeneration = generation;
+    m_contrastItems = sampleItems;
+    m_contrastFeedbackCache.clear();
+}
+
+void AppController::applyContrastModes()
+{
+    if (m_keyGeometryGeneration.isEmpty() || m_contrastItems.isEmpty()) {
+        return;
+    }
+
+    QFile file(contrastFeedbackFilePath());
+    if (!file.open(QIODevice::ReadOnly)) {
+        return;
+    }
+    const QByteArray bytes = file.readAll();
+    if (bytes == m_contrastFeedbackCache) {
+        return;
+    }
+    m_contrastFeedbackCache = bytes;
+
+    QJsonParseError error{};
+    const QJsonDocument document = QJsonDocument::fromJson(bytes, &error);
+    if (error.error != QJsonParseError::NoError || !document.isObject()) {
+        return;
+    }
+    const QJsonObject root = document.object();
+    if (root.value(QStringLiteral("generation")).toString() != m_keyGeometryGeneration) {
+        return;
+    }
+    const QJsonArray modes = root.value(QStringLiteral("modes")).toArray();
+    if (modes.size() != m_contrastItems.size()) {
+        return;
+    }
+    for (qsizetype i = 0; i < modes.size(); ++i) {
+        const int mode = modes.at(i).toInt(-1);
+        if (mode != 0 && mode != 1) {
+            continue;
+        }
+        QQuickItem *item = m_contrastItems.at(i);
+        if (item) {
+            item->setProperty("contrastMode", mode);
+        }
+    }
 }
 
 void AppController::showWindow()

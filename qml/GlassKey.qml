@@ -11,6 +11,7 @@ Item {
     property bool repeatable: false
     property bool isDark: false
     property real fillScale: 1.0
+    property int contrastMode: -1
 
     property color accentColor: "#3478f6"
     property color textColor: "#13243a"
@@ -31,6 +32,31 @@ Item {
             return Math.max(6, root.mainFontSize * (root.label.length > 4 ? 0.72 : 0.80))
         }
         return root.mainFontSize
+    }
+
+    readonly property color resolvedTextColor: {
+        if (root.active) {
+            return root.activeTextColor
+        }
+        if (root.contrastMode === 1) {
+            return "#f8fbff"
+        }
+        if (root.contrastMode === 0) {
+            return "#07111f"
+        }
+        return root.textColor
+    }
+    readonly property color resolvedOutlineColor: {
+        if (root.active) {
+            return Qt.rgba(0, 0, 0, 0.80)
+        }
+        if (root.contrastMode === 1) {
+            return Qt.rgba(0, 0, 0, 0.94)
+        }
+        if (root.contrastMode === 0) {
+            return Qt.rgba(1, 1, 1, 0.96)
+        }
+        return root.isDark ? Qt.rgba(0, 0, 0, 0.88) : Qt.rgba(1, 1, 1, 0.92)
     }
 
     property bool didRepeat: false
@@ -143,14 +169,11 @@ Item {
         anchors.leftMargin: Math.min(8, root.width * 0.12)
         anchors.topMargin: Math.min(5, root.height * 0.14)
         text: root.altLabel
-        color: root.active ? root.activeTextColor : root.textColor
+        color: root.resolvedTextColor
         style: Text.Outline
-        styleColor: root.active
-                    ? (root.isDark ? Qt.rgba(0, 0, 0, 0.70)
-                                   : Qt.rgba(0.02, 0.12, 0.30, 0.80))
-                    : (root.isDark ? Qt.rgba(0, 0, 0, 0.85)
-                                   : Qt.rgba(1, 1, 1, 0.90))
-        opacity: root.active ? 0.86 : (root.isDark ? 0.68 : 0.62)
+        styleColor: root.resolvedOutlineColor
+        opacity: root.active ? 0.86
+                 : (root.contrastMode >= 0 ? 0.80 : (root.isDark ? 0.68 : 0.62))
         font.family: "Noto Sans CJK SC"
         font.pixelSize: root.altFontSize
         font.weight: Font.Medium
@@ -164,13 +187,9 @@ Item {
         text: root.isLetter
               ? (root.uppercase ? root.label.toUpperCase() : root.label.toLowerCase())
               : root.label
-        color: root.active ? root.activeTextColor : root.textColor
+        color: root.resolvedTextColor
         style: Text.Outline
-        styleColor: root.active
-                    ? (root.isDark ? Qt.rgba(0, 0, 0, 0.70)
-                                   : Qt.rgba(0.02, 0.12, 0.30, 0.80))
-                    : (root.isDark ? Qt.rgba(0, 0, 0, 0.85)
-                                   : Qt.rgba(1, 1, 1, 0.90))
+        styleColor: root.resolvedOutlineColor
         font.family: "Noto Sans CJK SC"
         font.pixelSize: root.effectiveFontSize
         font.weight: Font.DemiBold

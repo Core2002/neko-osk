@@ -27,6 +27,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QImage>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -35,6 +36,7 @@
 #include <QMatrix4x4>
 #include <QPointer>
 #include <QStandardPaths>
+#include <QSaveFile>
 #include <QTimer>
 
 #include <algorithm>
@@ -54,6 +56,15 @@ static QString keyGeometryFilePath()
         runtimeDir = QDir::tempPath();
     }
     return runtimeDir + QStringLiteral("/neko-osk-keys.json");
+}
+
+static QString contrastFeedbackFilePath()
+{
+    QString runtimeDir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+    if (runtimeDir.isEmpty()) {
+        runtimeDir = QDir::tempPath();
+    }
+    return runtimeDir + QStringLiteral("/neko-osk-contrast.json");
 }
 
 namespace KWin
@@ -168,8 +179,13 @@ void NekoLiquidGlassEffect::reloadKeyGeometry()
     m_keyGeometryCache = bytes;
     m_keyRects.clear();
     m_keyRadii.clear();
+    m_contrastRects.clear();
+    m_contrastModes.clear();
+    m_keyGeometryGeneration.clear();
     m_keyWindowSize = QSizeF();
     m_keyGeometryLoaded = false;
+    m_contrastFeedbackCache.clear();
+    m_lastContrastSample = {};
 
     if (!bytes.isEmpty()) {
         QJsonParseError error{};
@@ -179,6 +195,7 @@ void NekoLiquidGlassEffect::reloadKeyGeometry()
             const qreal width = root.value(QStringLiteral("width")).toDouble();
             const qreal height = root.value(QStringLiteral("height")).toDouble();
             if (width > 0 && height > 0) {
+                m_keyGeometryGeneration = root.value(QStringLiteral("generation")).toString();
                 const QJsonArray keys = root.value(QStringLiteral("keys")).toArray();
                 for (const QJsonValue &value : keys) {
                     if (!value.isObject()) {
@@ -197,6 +214,23 @@ void NekoLiquidGlassEffect::reloadKeyGeometry()
                     m_keyRects.append(QRectF(x, y, w, h));
                     m_keyRadii.append(std::max<qreal>(0.0, r));
                 }
+                const QJsonArray samples = root.value(QStringLiteral("samples")).toArray();
+                for (const QJsonValue &value : samples) {
+                    if (!value.isObject()) {
+                        continue;
+                    }
+                    const QJsonObject sample = value.toObject();
+                    const qreal x = sample.value(QStringLiteral("x")).toDouble();
+                    const qreal y = sample.value(QStringLiteral("y")).toDouble();
+                    const qreal w = sample.value(QStringLiteral("w")).toDouble();
+                    const qreal h = sample.value(QStringLiteral("h")).toDouble();
+                    if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(w)
+                        || !std::isfinite(h) || w <= 0 || h <= 0) {
+                        continue;
+                    }
+                    m_contrastRects.append(QRectF(x, y, w, h));
+                }
+                m_contrastModes = QVector<int>(m_contrastRects.size(), -1);
                 m_keyWindowSize = QSizeF(width, height);
                 m_keyGeometryLoaded = true;
             }
@@ -210,11 +244,101 @@ void NekoLiquidGlassEffect::reloadKeyGeometry()
 
 bool NekoLiquidGlassEffect::keyGeometryMatches(EffectWindow *w) const
 {
-    if (!m_keyGlassEnabled || !m_keyGeometryLoaded || m_keyRects.isEmpty()) {
+    if (!m_keyGeometryLoaded || m_keyRects.isEmpty()) {
         return false;
     }
     return qAbs(m_keyWindowSize.width() - w->width()) < 0.5
         && qAbs(m_keyWindowSize.height() - w->height()) < 0.5;
+}
+
+void NekoLiquidGlassEffect::sampleContrast(GLTexture *texture, qreal scale)
+{
+    if (!texture || m_contrastRects.isEmpty() || m_keyGeometryGeneration.isEmpty()) {
+        return;
+    }
+
+    QImage image = texture->toImage();
+    if (image.isNull()) {
+        return;
+    }
+    if (image.format() != QImage::Format_RGB32) {
+        image = image.convertToFormat(QImage::Format_RGB32);
+    }
+    if (image.width() < 2 || image.height() < 2) {
+        return;
+    }
+
+    if (m_contrastModes.size() != m_contrastRects.size()) {
+        m_contrastModes = QVector<int>(m_contrastRects.size(), -1);
+    }
+
+    for (int index = 0; index < m_contrastRects.size(); ++index) {
+        const QRectF rect = m_contrastRects.at(index);
+        const qreal left = std::clamp(rect.left() * scale, 0.0, qreal(image.width()));
+        const qreal top = std::clamp(rect.top() * scale, 0.0, qreal(image.height()));
+        const qreal right = std::clamp(rect.right() * scale, 0.0, qreal(image.width()));
+        const qreal bottom = std::clamp(rect.bottom() * scale, 0.0, qreal(image.height()));
+        if (right <= left || bottom <= top) {
+            continue;
+        }
+
+        // A small grid catches a background that is light on one side and dark
+        // on the other without touching every pixel of the keyboard. The
+        // GLTexture image uses the GL row order, i.e. the first row is the
+        // bottom of the window.
+        constexpr int grid = 5;
+        qreal luminanceSum = 0;
+        int samples = 0;
+        for (int gy = 0; gy < grid; ++gy) {
+            const int y = std::clamp(
+                int(top + (gy + 0.5) * (bottom - top) / grid), 0, image.height() - 1);
+            for (int gx = 0; gx < grid; ++gx) {
+                const int x = std::clamp(
+                    int(left + (gx + 0.5) * (right - left) / grid), 0, image.width() - 1);
+                const int sampleY = image.height() - 1 - y;
+                const QRgb color = image.pixel(x, sampleY);
+                luminanceSum += 0.2126 * qRed(color) + 0.7152 * qGreen(color)
+                    + 0.0722 * qBlue(color);
+                ++samples;
+            }
+        }
+        if (samples == 0) {
+            continue;
+        }
+        const qreal luminance = luminanceSum / (samples * 255.0);
+
+        const int previous = m_contrastModes.at(index);
+        int mode = previous;
+        if (previous < 0) {
+            mode = luminance < 0.5 ? 1 : 0;
+        } else if (previous == 1 && luminance > 0.58) {
+            mode = 0;
+        } else if (previous == 0 && luminance < 0.42) {
+            mode = 1;
+        }
+        m_contrastModes[index] = mode;
+    }
+
+    QJsonObject root;
+    root.insert(QStringLiteral("generation"), m_keyGeometryGeneration);
+    QJsonArray modes;
+    for (int mode : m_contrastModes) {
+        modes.append(mode);
+    }
+    root.insert(QStringLiteral("modes"), modes);
+
+    const QByteArray bytes = QJsonDocument(root).toJson(QJsonDocument::Compact);
+    if (bytes == m_contrastFeedbackCache) {
+        return;
+    }
+    QSaveFile file(contrastFeedbackFilePath());
+    if (!file.open(QIODevice::WriteOnly)) {
+        return;
+    }
+    file.write(bytes);
+    if (file.commit()) {
+        m_contrastFeedbackCache = bytes;
+    }
 }
 
 RectF NekoLiquidGlassEffect::glassRect(EffectWindow *w) const
@@ -594,7 +718,7 @@ void NekoLiquidGlassEffect::paintGlass(const RenderTarget &renderTarget, const R
     // Draw every key as its own piece of glass. The key rectangles come from the
     // QML layout through neko-osk-keys.json; the panel itself remains one
     // window-sized glass shape behind them.
-    if (keyGeometryMatches(w)) {
+    if (m_keyGlassEnabled && keyGeometryMatches(w)) {
         struct KeyRange
         {
             int first = 0;
@@ -677,6 +801,15 @@ void NekoLiquidGlassEffect::paintGlass(const RenderTarget &renderTarget, const R
     glDisable(GL_BLEND);
 
     ShaderManager::instance()->popShader();
+
+    if (keyGeometryMatches(w) && !m_contrastRects.isEmpty()
+        && !m_keyGeometryGeneration.isEmpty()) {
+        const auto now = std::chrono::steady_clock::now();
+        if (now - m_lastContrastSample >= std::chrono::milliseconds(350)) {
+            m_lastContrastSample = now;
+            sampleContrast(render.texture.get(), scale);
+        }
+    }
 }
 
 } // namespace KWin

@@ -77,6 +77,7 @@ private:
     void slotViewRemoved(RenderView *view);
     void reloadKeyGeometry();
     bool keyGeometryMatches(EffectWindow *w) const;
+    void sampleContrast(GLTexture *texture, qreal scale);
     void scheduleDodgeCheck();
     void updateDodge();
     bool overlapsDock(EffectWindow *dock) const;
@@ -134,6 +135,11 @@ private:
     QSizeF m_keyWindowSize;
     QByteArray m_keyGeometryCache;
     bool m_keyGeometryLoaded = false;
+    QString m_keyGeometryGeneration;
+    QVector<QRectF> m_contrastRects;
+    QVector<int> m_contrastModes;
+    QByteArray m_contrastFeedbackCache;
+    std::chrono::steady_clock::time_point m_lastContrastSample;
     QTimer m_keyGeometryTimer;
 };
 
