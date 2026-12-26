@@ -17,6 +17,7 @@
 
 class BackgroundBlur;
 class QAction;
+class QActionGroup;
 class QMenu;
 class QSystemTrayIcon;
 struct wl_display;
@@ -37,6 +38,7 @@ class AppController : public QObject
     Q_PROPERTY(bool ambientMotion READ ambientMotion CONSTANT)
     Q_PROPERTY(bool halfSize READ halfSize NOTIFY halfSizeChanged)
     Q_PROPERTY(bool fullKeys READ fullKeys NOTIFY fullKeysChanged)
+    Q_PROPERTY(qreal glassOpacity READ glassOpacity NOTIFY glassOpacityChanged)
     Q_PROPERTY(bool shiftHeld READ shiftHeld NOTIFY keyboardStateChanged)
     Q_PROPERTY(bool capsLocked READ capsLocked NOTIFY keyboardStateChanged)
     Q_PROPERTY(bool numLocked READ numLocked NOTIFY keyboardStateChanged)
@@ -55,6 +57,7 @@ public:
     bool ambientMotion() const { return m_ambientMotion; }
     bool halfSize() const { return m_halfSize; }
     bool fullKeys() const { return m_fullKeys; }
+    qreal glassOpacity() const;
     bool shiftHeld() const { return m_physicalKeyboard.shiftHeld(); }
     bool capsLocked() const { return m_physicalKeyboard.capsLocked(); }
     bool numLocked() const { return m_physicalKeyboard.numLocked(); }
@@ -83,6 +86,7 @@ signals:
     void darkModeChanged();
     void halfSizeChanged();
     void fullKeysChanged();
+    void glassOpacityChanged();
     void keyboardStateChanged();
 
 private:
@@ -103,6 +107,7 @@ private:
                                       std::int32_t dxUnaccel, std::int32_t dyUnaccel);
     QString autostartFilePath() const;
     bool writeAutostart(bool enabled);
+    void setGlassOpacityLevel(int level);
 
     KeyInjector m_injector;
     ImeBridge m_ime;
@@ -116,6 +121,7 @@ private:
     QMenu *m_trayMenu = nullptr;
     QAction *m_toggleAction = nullptr;
     QAction *m_pinAction = nullptr;
+    QActionGroup *m_glassOpacityGroup = nullptr;
 
     QTimer m_panelTimer;
     int m_bottomInset = 10;
@@ -139,4 +145,5 @@ private:
     bool m_themeForcedByEnvironment = false;
     bool m_halfSize = false;
     bool m_fullKeys = false;
+    int m_glassOpacityLevel = 2;
 };

@@ -6,6 +6,7 @@
 #include "protocols/relative-pointer-client-protocol.h"
 
 #include <QAction>
+#include <QActionGroup>
 #include <QCoreApplication>
 #include <QDebug>
 #include <QDir>
@@ -22,6 +23,7 @@
 #include <QStandardPaths>
 #include <QSystemTrayIcon>
 #include <QTextStream>
+#include <QVector>
 #include <QWindow>
 #include <QtMath>
 
@@ -33,6 +35,26 @@
 
 namespace
 {
+struct GlassOpacityLevel
+{
+    QString label;
+    qreal scale;
+};
+
+const QVector<GlassOpacityLevel> &glassOpacityLevels()
+{
+    static const QVector<GlassOpacityLevel> levels = {
+        {QStringLiteral("极透明"), 0.45},
+        {QStringLiteral("更透明"), 0.70},
+        {QStringLiteral("默认"), 1.00},
+        {QStringLiteral("更不透明"), 1.35},
+        {QStringLiteral("最不透明"), 1.60},
+    };
+    return levels;
+}
+
+constexpr int kDefaultGlassOpacityLevel = 2;
+
 QIcon appIcon()
 {
     QIcon icon(QStringLiteral(":/assets/neko-osk-128.png"));
@@ -98,6 +120,10 @@ AppController::AppController(QObject *parent)
         }
         m_halfSize = settings.value(QStringLiteral("halfSize"), false).toBool();
         m_fullKeys = settings.value(QStringLiteral("fullKeys"), false).toBool();
+        m_glassOpacityLevel = qBound(
+            0, settings.value(QStringLiteral("glassOpacityLevel"),
+                              kDefaultGlassOpacityLevel).toInt(),
+            int(glassOpacityLevels().size()) - 1);
     }
 
     connect(&m_ime, &ImeBridge::stateChanged, this, &AppController::imeStateChanged);
@@ -157,6 +183,21 @@ void AppController::createTray()
     connect(redockAction, &QAction::triggered, this, &AppController::redockWindow);
 
     m_trayMenu->addSeparator();
+    QMenu *glassOpacityMenu = m_trayMenu->addMenu(QStringLiteral("玻璃透明度"));
+    m_glassOpacityGroup = new QActionGroup(glassOpacityMenu);
+    m_glassOpacityGroup->setExclusive(true);
+    const QVector<GlassOpacityLevel> &opacityLevels = glassOpacityLevels();
+    for (int i = 0; i < int(opacityLevels.size()); ++i) {
+        QAction *action = glassOpacityMenu->addAction(opacityLevels.at(i).label);
+        action->setCheckable(true);
+        action->setData(i);
+        m_glassOpacityGroup->addAction(action);
+        connect(action, &QAction::triggered, this, [this, i]() {
+            setGlassOpacityLevel(i);
+        });
+    }
+
+    m_trayMenu->addSeparator();
     QAction *quitAction = m_trayMenu->addAction(QStringLiteral("退出 Neko OSK"));
     connect(quitAction, &QAction::triggered, this, &AppController::quitApp);
 
@@ -192,6 +233,12 @@ void AppController::updateTrayState()
         const QSignalBlocker blocker(m_pinAction);
         m_pinAction->setChecked(pinned());
     }
+    if (m_glassOpacityGroup) {
+        const QList<QAction *> actions = m_glassOpacityGroup->actions();
+        for (QAction *action : actions) {
+            action->setChecked(action->data().toInt() == m_glassOpacityLevel);
+        }
+    }
     m_tray->setToolTip(visible ? QStringLiteral("Neko 软键盘 · 点击隐藏")
                                : QStringLiteral("Neko 软键盘 · 点击显示"));
 }
@@ -205,6 +252,11 @@ QString AppController::autostartFilePath() const
 bool AppController::pinned() const
 {
     return QFileInfo::exists(autostartFilePath());
+}
+
+qreal AppController::glassOpacity() const
+{
+    return glassOpacityLevels().at(m_glassOpacityLevel).scale;
 }
 
 bool AppController::writeAutostart(bool enabled)
@@ -423,6 +475,18 @@ void AppController::toggleFullKeys()
     QSettings settings;
     settings.setValue(QStringLiteral("fullKeys"), m_fullKeys);
     emit fullKeysChanged();
+}
+
+void AppController::setGlassOpacityLevel(int level)
+{
+    if (level < 0 || level >= int(glassOpacityLevels().size())
+        || level == m_glassOpacityLevel) {
+        return;
+    }
+    m_glassOpacityLevel = level;
+    QSettings settings;
+    settings.setValue(QStringLiteral("glassOpacityLevel"), m_glassOpacityLevel);
+    emit glassOpacityChanged();
 }
 
 void AppController::applyWindowPosition()

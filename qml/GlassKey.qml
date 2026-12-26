@@ -10,6 +10,7 @@ Item {
     property bool active: false
     property bool repeatable: false
     property bool isDark: false
+    property real fillScale: 1.0
 
     property color accentColor: "#3478f6"
     property color textColor: "#13243a"
@@ -45,7 +46,9 @@ Item {
         width: root.width
         height: root.height
         radius: root.keyRadius
-        color: root.isDark ? Qt.rgba(0, 0, 0, 0.24) : Qt.rgba(0.02, 0.08, 0.18, 0.14)
+        color: root.isDark
+               ? Qt.rgba(0, 0, 0, 0.24 * root.fillScale)
+               : Qt.rgba(0.02, 0.08, 0.18, 0.14 * root.fillScale)
     }
 
     Rectangle {
@@ -55,18 +58,18 @@ Item {
         gradient: Gradient {
             GradientStop {
                 position: 0.0
-                color: root.isDark ? Qt.rgba(0.20, 0.25, 0.36, 0.62)
-                                   : Qt.rgba(0.95, 0.98, 1.0, 0.60)
+                color: root.isDark ? Qt.rgba(0.20, 0.25, 0.36, 0.62 * root.fillScale)
+                                   : Qt.rgba(0.95, 0.98, 1.0, 0.60 * root.fillScale)
             }
             GradientStop {
                 position: 0.52
-                color: root.isDark ? Qt.rgba(0.13, 0.17, 0.26, 0.48)
-                                   : Qt.rgba(0.80, 0.90, 0.98, 0.38)
+                color: root.isDark ? Qt.rgba(0.13, 0.17, 0.26, 0.48 * root.fillScale)
+                                   : Qt.rgba(0.80, 0.90, 0.98, 0.38 * root.fillScale)
             }
             GradientStop {
                 position: 1.0
-                color: root.isDark ? Qt.rgba(0.10, 0.13, 0.22, 0.52)
-                                   : Qt.rgba(0.68, 0.82, 0.96, 0.30)
+                color: root.isDark ? Qt.rgba(0.10, 0.13, 0.22, 0.52 * root.fillScale)
+                                   : Qt.rgba(0.68, 0.82, 0.96, 0.30 * root.fillScale)
             }
         }
         border.width: 1
@@ -80,7 +83,7 @@ Item {
         radius: body.radius
         color: root.isDark ? Qt.rgba(0, 0, 0, 1) : Qt.rgba(0.20, 0.36, 0.62, 1)
         opacity: root.label.length > 1 && !root.isLetter
-                 ? (root.isDark ? 0.10 : 0.05) : 0.0
+                 ? (root.isDark ? 0.10 : 0.05) * root.fillScale : 0.0
     }
 
     Rectangle {

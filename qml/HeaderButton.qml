@@ -8,6 +8,7 @@ Item {
     property string tooltip: ""
     property bool active: false
     property bool isDark: false
+    property real fillScale: 1.0
     property color accentColor: "#3478f6"
     property color textColor: "#13243a"
     property color activeTextColor: "#ffffff"
@@ -37,13 +38,15 @@ Item {
                 position: 0.0
                 color: root.active
                        ? Qt.lighter(root.accentColor, 1.14)
-                       : (root.isDark ? Qt.rgba(1, 1, 1, 0.15) : Qt.rgba(1, 1, 1, 0.30))
+                       : (root.isDark ? Qt.rgba(1, 1, 1, 0.15 * root.fillScale)
+                                      : Qt.rgba(1, 1, 1, 0.30 * root.fillScale))
             }
             GradientStop {
                 position: 1.0
                 color: root.active
                        ? root.accentColor
-                       : (root.isDark ? Qt.rgba(1, 1, 1, 0.065) : Qt.rgba(1, 1, 1, 0.13))
+                       : (root.isDark ? Qt.rgba(1, 1, 1, 0.065 * root.fillScale)
+                                      : Qt.rgba(1, 1, 1, 0.13 * root.fillScale))
             }
         }
         border.width: 1
