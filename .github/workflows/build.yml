@@ -58,6 +58,7 @@ jobs:
                 qt6-wayland \
                 layer-shell-qt \
                 wayland \
+                libx11 \
                 qt6-svg
               mkdir -p /tmp/build
               cd /tmp/build

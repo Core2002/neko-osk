@@ -47,11 +47,11 @@ Window {
 
     // ------------------------------------------------------------- modifiers
     property bool shiftLatched: false
-    property bool capsLocked: false
     property bool ctrlLatched: false
     property bool altLatched: false
     property bool metaLatched: false
-    readonly property bool letterShift: shiftLatched !== capsLocked
+    readonly property bool letterShift:
+        (shiftLatched || backend.shiftHeld) !== backend.capsLocked
 
     // ------------------------------------------------------------ IME status
     readonly property string imeStatusText: {
@@ -152,8 +152,8 @@ Window {
             { label: "Shift", code: 54, w: 2.75, action: "shift" }
         ],
         [
-            { label: "Esc", code: 1, w: 1.0 },
             { label: "Ctrl", code: 29, w: 1.2, action: "ctrl" },
+            { label: "Win", code: 125, w: 1.0, action: "meta" },
             { label: "Alt", code: 56, w: 1.2, action: "alt" },
             { label: "中/英", code: 0, w: 1.4, action: "ime" },
             { label: "空格", code: 57, w: 5.0 },
@@ -174,9 +174,6 @@ Window {
         switch (key.action) {
         case "shift":
             shiftLatched = !shiftLatched
-            return
-        case "caps":
-            capsLocked = !capsLocked
             return
         case "ctrl":
             ctrlLatched = !ctrlLatched
@@ -204,11 +201,7 @@ Window {
         if (metaLatched) {
             modifiers |= 8
         }
-        let shifted = shiftLatched
-        if (key.letter === true) {
-            shifted = shiftLatched !== capsLocked
-        }
-        if (shifted) {
+        if (shiftLatched) {
             modifiers |= 1
         }
 
@@ -223,9 +216,13 @@ Window {
     function keyIsActive(key) {
         switch (key.action) {
         case "shift":
-            return shiftLatched
+            return shiftLatched || backend.shiftHeld
         case "caps":
-            return capsLocked
+            return backend.capsLocked
+        case "numlock":
+            return backend.numLocked
+        case "scrolllock":
+            return backend.scrollLocked
         case "ctrl":
             return ctrlLatched
         case "alt":
@@ -269,7 +266,7 @@ Window {
             add("F" + (fi + 1), functionCodes[fi], functionX[fi], 0, 1, 1)
         }
         add("PrtSc", 99, 15.5, 0, 1, 1)
-        add("ScrLk", 70, 16.5, 0, 1, 1)
+        add("ScrLk", 70, 16.5, 0, 1, 1, { action: "scrolllock" })
         add("Pause", 119, 17.5, 0, 1, 1)
 
         // Main number row.
@@ -345,7 +342,7 @@ Window {
 
         // Numeric keypad.  The plus and Enter keys span two rows like a real
         // numpad.
-        add("Num", 69, 19, 1, 1, 1)
+        add("Num", 69, 19, 1, 1, 1, { action: "numlock" })
         add("/", 98, 20, 1, 1, 1)
         add("*", 55, 21, 1, 1, 1)
         add("-", 74, 22, 1, 1, 1)
@@ -373,18 +370,18 @@ Window {
         gradient: Gradient {
             GradientStop {
                 position: 0.0
-                color: root.isDark ? Qt.rgba(0.10, 0.14, 0.24, 0.64)
-                                   : Qt.rgba(0.88, 0.94, 1.0, 0.40)
+                color: root.isDark ? Qt.rgba(0.10, 0.14, 0.24, 0.50)
+                                   : Qt.rgba(0.88, 0.94, 1.0, 0.34)
             }
             GradientStop {
                 position: 0.48
-                color: root.isDark ? Qt.rgba(0.05, 0.075, 0.13, 0.52)
-                                   : Qt.rgba(0.82, 0.90, 0.99, 0.20)
+                color: root.isDark ? Qt.rgba(0.05, 0.075, 0.13, 0.38)
+                                   : Qt.rgba(0.82, 0.90, 0.99, 0.18)
             }
             GradientStop {
                 position: 1.0
-                color: root.isDark ? Qt.rgba(0.04, 0.06, 0.11, 0.62)
-                                   : Qt.rgba(0.80, 0.90, 1.0, 0.26)
+                color: root.isDark ? Qt.rgba(0.04, 0.06, 0.11, 0.44)
+                                   : Qt.rgba(0.80, 0.90, 1.0, 0.22)
             }
         }
         border.width: 1.2
@@ -400,7 +397,7 @@ Window {
         height: 600
         x: root.width * 0.70 - width / 2
         y: root.height * 0.16 - height / 2
-        opacity: root.isDark ? 0.52 : 0.44
+        opacity: root.isDark ? 0.36 : 0.26
         smooth: true
 
         transform: Translate {
@@ -440,7 +437,7 @@ Window {
         height: 560
         x: root.width * 0.26 - width / 2
         y: root.height * 0.83 - height / 2
-        opacity: root.isDark ? 0.52 : 0.42
+        opacity: root.isDark ? 0.36 : 0.24
         smooth: true
 
         transform: Translate {
@@ -480,7 +477,7 @@ Window {
         height: 480
         x: root.width * 0.63 - width / 2
         y: root.height * 0.93 - height / 2
-        opacity: root.isDark ? 0.34 : 0.28
+        opacity: root.isDark ? 0.22 : 0.16
         smooth: true
 
         transform: Translate {
@@ -524,11 +521,11 @@ Window {
         gradient: Gradient {
             GradientStop {
                 position: 0.0
-                color: root.isDark ? Qt.rgba(1, 1, 1, 0.11) : Qt.rgba(1, 1, 1, 0.19)
+                color: root.isDark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(1, 1, 1, 0.12)
             }
             GradientStop {
                 position: 0.5
-                color: root.isDark ? Qt.rgba(1, 1, 1, 0.022) : Qt.rgba(1, 1, 1, 0.035)
+                color: root.isDark ? Qt.rgba(1, 1, 1, 0.015) : Qt.rgba(1, 1, 1, 0.02)
             }
             GradientStop {
                 position: 1.0
@@ -612,6 +609,9 @@ Window {
                     Text {
                         text: "Neko 软键盘"
                         color: root.textColor
+                        style: Text.Outline
+                        styleColor: root.isDark ? Qt.rgba(0, 0, 0, 0.80)
+                                                : Qt.rgba(1, 1, 1, 0.88)
                         anchors.verticalCenter: parent.verticalCenter
                         font.family: "Noto Sans CJK SC"
                         font.pixelSize: 14
@@ -660,22 +660,6 @@ Window {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 6
-
-                    HeaderButton {
-                        id: pinButton
-                        width: 48
-                        height: 22
-                        label: "固定"
-                        fontSize: 11
-                        active: backend.pinned
-                        isDark: root.isDark
-                        accentColor: root.accent
-                        textColor: root.textColor
-                        tooltip: backend.pinned
-                                 ? "已固定：登录后自动启动并停靠在任务栏上方（点击取消）"
-                                 : "固定到任务栏：登录后自动启动并停靠（点击启用）"
-                        onClicked: backend.setPinned(!backend.pinned)
-                    }
 
                     HeaderButton {
                         width: 22
@@ -733,18 +717,6 @@ Window {
                         onClicked: backend.hideToTray()
                     }
 
-                    HeaderButton {
-                        width: 22
-                        height: 22
-                        label: "×"
-                        fontSize: 14
-                        labelOffsetY: -1
-                        isDark: root.isDark
-                        accentColor: root.accent
-                        textColor: root.textColor
-                        tooltip: "退出 Neko 软键盘"
-                        onClicked: backend.quitApp()
-                    }
                 }
             }
 

@@ -1,6 +1,6 @@
 TEMPLATE = app
 TARGET = neko-osk
-VERSION = 1.1.1
+VERSION = 1.2.0
 CONFIG += c++17 release warn_on
 CONFIG -= app_bundle
 
@@ -11,6 +11,7 @@ SOURCES += \
     src/appcontroller.cpp \
     src/keyinjector.cpp \
     src/imebridge.cpp \
+    src/physicalkeyboard.cpp \
     src/backgroundblur.cpp \
     src/panelgeometry.cpp \
     src/protocols/fake-input-protocol.c \
@@ -21,6 +22,7 @@ HEADERS += \
     src/appcontroller.h \
     src/keyinjector.h \
     src/imebridge.h \
+    src/physicalkeyboard.h \
     src/backgroundblur.h \
     src/panelgeometry.h \
     src/protocols/fake-input-client-protocol.h \
@@ -29,7 +31,7 @@ HEADERS += \
 
 INCLUDEPATH += $$PWD/src
 
-LIBS += -lLayerShellQtInterface -lwayland-client
+LIBS += -lLayerShellQtInterface -lwayland-client -lX11
 
 RESOURCES += resources.qrc
 

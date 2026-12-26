@@ -22,7 +22,7 @@ int main(int argc, char **argv)
     QApplication app(argc, argv);
     QCoreApplication::setOrganizationName(QStringLiteral("Neko"));
     QCoreApplication::setApplicationName(QStringLiteral("Neko OSK"));
-    QCoreApplication::setApplicationVersion(QStringLiteral("1.1.1"));
+    QCoreApplication::setApplicationVersion(QStringLiteral("1.2.0"));
     QGuiApplication::setApplicationDisplayName(QStringLiteral("Neko 软键盘"));
     QGuiApplication::setDesktopFileName(QStringLiteral("neko-osk"));
     app.setQuitOnLastWindowClosed(false);

@@ -3,6 +3,7 @@
 
 #include "imebridge.h"
 #include "keyinjector.h"
+#include "physicalkeyboard.h"
 
 #include <QObject>
 #include <QPointer>
@@ -36,6 +37,10 @@ class AppController : public QObject
     Q_PROPERTY(bool ambientMotion READ ambientMotion CONSTANT)
     Q_PROPERTY(bool halfSize READ halfSize NOTIFY halfSizeChanged)
     Q_PROPERTY(bool fullKeys READ fullKeys NOTIFY fullKeysChanged)
+    Q_PROPERTY(bool shiftHeld READ shiftHeld NOTIFY keyboardStateChanged)
+    Q_PROPERTY(bool capsLocked READ capsLocked NOTIFY keyboardStateChanged)
+    Q_PROPERTY(bool numLocked READ numLocked NOTIFY keyboardStateChanged)
+    Q_PROPERTY(bool scrollLocked READ scrollLocked NOTIFY keyboardStateChanged)
 
 public:
     explicit AppController(QObject *parent = nullptr);
@@ -50,6 +55,10 @@ public:
     bool ambientMotion() const { return m_ambientMotion; }
     bool halfSize() const { return m_halfSize; }
     bool fullKeys() const { return m_fullKeys; }
+    bool shiftHeld() const { return m_physicalKeyboard.shiftHeld(); }
+    bool capsLocked() const { return m_physicalKeyboard.capsLocked(); }
+    bool numLocked() const { return m_physicalKeyboard.numLocked(); }
+    bool scrollLocked() const { return m_physicalKeyboard.scrollLocked(); }
 
     Q_INVOKABLE void tapKey(int keyCode, int modifiers);
     Q_INVOKABLE void toggleIme();
@@ -74,6 +83,7 @@ signals:
     void darkModeChanged();
     void halfSizeChanged();
     void fullKeysChanged();
+    void keyboardStateChanged();
 
 private:
     void createTray();
@@ -96,6 +106,7 @@ private:
 
     KeyInjector m_injector;
     ImeBridge m_ime;
+    PhysicalKeyboardState m_physicalKeyboard;
 
     QPointer<QQuickWindow> m_window;
     QPointer<LayerShellQt::Window> m_layer;

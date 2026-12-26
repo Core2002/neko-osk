@@ -3,7 +3,7 @@
 [![Build](https://github.com/Core2002/neko-osk/actions/workflows/build.yml/badge.svg)](https://github.com/Core2002/neko-osk/actions/workflows/build.yml)
 
 一个面向 **KDE Plasma 6 / Wayland / KWin** 的苹果 Liquid Glass 风格屏幕软键盘。
-它通过 LayerShell 默认停靠在底部任务栏上方，可按住顶部栏拖到其他位置，支持 1/2 尺寸和完整 105 键布局，使用 KWin 的真实背景模糊，不抢目标窗口的输入焦点，
+它通过 LayerShell 默认停靠在底部任务栏上方，可按住顶部栏拖到其他位置，支持 1/2 尺寸和完整 105 键布局，默认使用能看见背景文字的通透玻璃，不抢目标窗口的输入焦点，
 并把按键作为普通 evdev 键事件送入系统，因此可以与现有的 fcitx5 中文输入法同时工作。
 
 <p>
@@ -14,12 +14,15 @@
   <img src="docs/preview-full.png" alt="完整 105 键键盘" width="49%">
   <img src="docs/preview-half.png" alt="1/2 尺寸紧凑键盘" width="49%">
 </p>
+<p>
+  <img src="docs/preview-transparency.png" alt="背景文字透过通透玻璃" width="100%">
+</p>
 
-> 预览图：KDE Plasma 6.8.4 / KWin 6.8.4、1366×768、KDE “Next” 壁纸；上排为浅色/深色紧凑键盘，下排为完整键盘与 1/2 尺寸紧凑键盘。
+> 预览图：KDE Plasma 6.8.4 / KWin 6.8.4、1366×768、KDE “Next” 壁纸；上排为浅色/深色紧凑键盘，下排为完整键盘与 1/2 尺寸紧凑键盘。最后一张是通透模式示意：默认不启用 KWin 模糊，背景文字可透过玻璃看到（测试背景）。
 
 ## 功能
 
-- **苹果液态玻璃风格**：真实背景模糊 + 半透明渐变、顶部镜面高光、柔和边缘高光、色散光晕与圆角玻璃键帽。
+- **通透液态玻璃风格**：默认不使用会遮挡文字的 KWin 背景模糊，以低不透明度渐变、顶部镜面高光、边缘高光、色散光晕和键帽描边呈现玻璃质感；可通过 `NEKO_OSK_ENABLE_BLUR=1` 开启 KWin 磨砂背景模糊。
 - **鼠标操作**：紧凑布局 64 键、完整布局 105 键；全部按键完整显示、不裁切；支持悬停、按下动效与按键提示。
 - **固定在任务栏上方**：LayerShell 顶层面板，启动时自动避开底部 Plasma 任务栏；在停靠状态下读取面板厚度并每 2 秒轮询一次，面板高度变化后会自动重新停靠。
 - **可拖动**：按住顶部栏（按钮以外区域）即可移动键盘，窗口位置会记住并在下次启动时恢复；双击顶部栏或使用托盘菜单可重新停靠到任务栏上方。拖动被限制在屏幕内，且不会覆盖底部任务栏。
@@ -27,15 +30,16 @@
 - **1/2 尺寸**：顶部栏 `½` 按钮把键盘缩到默认宽度的一半；按键、间隙和字号按新尺寸重新计算，顶部栏按钮保持可读可点击；按钮变为 `1×` 时点击还原默认大小。
 - **完整键盘**：顶部栏 `全键` 按钮在 64 键紧凑布局与 105 键完整布局之间切换；完整布局包含 F1–F12、PrtSc/ScrollLock/Pause、导航区、Win/Menu、数字小键盘，并保留 `中/英` 键。
 - **模式记忆**：`1/2` 与 `全键` 状态会和主题一起保存在 `~/.config/Neko/Neko OSK.conf`，下次启动恢复。
+- **物理键盘状态同步**：Caps、Shift、NumLock、ScrollLock 的激活状态跟随物理键盘；点击软 Caps / Num / ScrLk 键会发送真实锁定键，系统锁定状态和指示灯双向同步。
 - **不抢焦点**：LayerShell 的 `KeyboardInteractivityNone` + `Qt::WindowDoesNotAcceptFocus`；点击键盘不会让目标输入框失焦。
 - **与 fcitx5 协同**：按键通过 KWin 的 fake-input 协议进入 KWin 正常输入管线，fcitx5 会像收到实体键盘那样收到事件，拼音预编辑与候选窗正常显示。
 - **不修改 fcitx5**：不注册成输入法，不写 fcitx5 配置，不调用它的虚拟键盘接口，也不会在 fcitx5 未运行时自行启动它。
-- **完整 5 行紧凑布局**：数字行、QWERTY 字母、标点、Tab、Caps、Shift、Ctrl、Alt、Enter、Backspace、Esc、方向键、空格、中/英切换键。
+- **完整 5 行紧凑布局**：数字行、QWERTY 字母、标点、Tab、Caps、Shift、Ctrl、Alt、Win、Enter、Backspace、方向键、空格、中/英切换键。
 - **中/英切换**：通过 fcitx5 标准 D-Bus 接口 `Toggle` 切换；顶部栏状态胶囊实时显示 `fcitx5 · 中文 / 英文 / 待命`。
-- **一键固定**：顶部栏“固定”按钮写入 / 删除 `~/.config/autostart/neko-osk.desktop`，让键盘登录后自动停靠；同时提供“固定到任务栏”的托盘菜单项。
+- **固定与退出只在托盘**：登录自启动（写入 / 删除 `~/.config/autostart/neko-osk.desktop`）和退出程序不在顶部栏提供入口，统一放在托盘右键菜单，避免误触；顶部栏只保留主题、`½`、`全键` 和隐藏按钮。
 - **系统托盘与单实例**：托盘图标左键显示/隐藏，右键菜单提供显示/隐藏、固定、重新停靠、退出；再次运行程序会唤醒已有实例。
 - **浅色 / 深色切换**：`◐` 按钮切换玻璃主题；选择会保存到 `~/.config/Neko/Neko OSK.conf`。
-- **低占用**：界面使用 Qt Quick 软件场景图渲染（真实模糊仍由 KWin 完成），在测试机上本进程空闲 CPU 约 0.2%（基本为 0），常驻内存约 140 MB。
+- **低占用**：界面使用 Qt Quick 软件场景图渲染，在测试机上本进程空闲 CPU 约 1%（其中包含 20 Hz 的物理键盘状态轮询），常驻内存约 150 MB。
 
 ## 系统要求
 
@@ -50,15 +54,17 @@
 
 - **KDE Plasma Wayland 会话**，使用 KWin 合成器（X11 不支持本程序）；
 - KWin 提供 `org_kde_kwin_fake_input`（发送按键必需）；
-- KWin 提供 `ext_background_effect_manager_v1`（KWin 6.7+，真实背景模糊；缺失时仍可使用，只是不模糊）；
+- KWin 提供 `ext_background_effect_manager_v1`（可选；设置 `NEKO_OSK_ENABLE_BLUR=1` 时启用磨砂背景模糊）；
 - KWin 提供 `zwp_relative_pointer_manager_v1`（拖动窗口；KWin 默认提供）；
+- XWayland / X11 `DISPLAY` 与 XKB（读取物理 Shift 状态；KDE Wayland 默认提供）；
+- 可读的 `/sys/class/leds`（同步 Caps / Num / Scroll Lock LED；缺失时 Caps / Num 尝试回退 XKB）；
 - 安装 LayerShellQt。
 
 构建依赖（Arch / EndeavourOS）：
 
 ```bash
 sudo pacman -S --needed base-devel qt6-base qt6-declarative qt6-wayland \
-    layer-shell-qt wayland qt6-svg
+    layer-shell-qt wayland libx11 qt6-svg
 ```
 
 fcitx5 是运行时可选依赖：没有运行时软键盘仍可输入英文，顶部栏会显示“fcitx5 · 待命”，“中/英”键不会生效。
@@ -89,7 +95,7 @@ make -j"$(nproc)"
 
 ## GitHub Actions 自动构建
 
-推送到 `main`、提交 Pull Request、推送 `v*` 标签或在 Actions 页面手动运行工作流时，[build.yml](.github/workflows/build.yml) 会在 Arch Linux 容器内执行 `qmake6` 和 `make`。推送 `v*` 标签时还会自动创建 GitHub Release；标签必须等于 `v<项目版本>`（当前为 `v1.1.1`），否则 Release 步骤会失败。
+推送到 `main`、提交 Pull Request、推送 `v*` 标签或在 Actions 页面手动运行工作流时，[build.yml](.github/workflows/build.yml) 会在 Arch Linux 容器内执行 `qmake6` 和 `make`。推送 `v*` 标签时还会自动创建 GitHub Release；标签必须等于 `v<项目版本>`（当前项目版本为 `1.2.0`，因此标签为 `v1.2.0`），否则 Release 步骤会失败。
 
 - Actions Artifact `neko-osk-<版本>-linux-x86_64`：二进制、`README.md`、`LICENSE`、`build-info.txt`、同名 `.tar.gz` 和 `.sha256`；
 - GitHub Release 附件：原始二进制 `neko-osk`、`.tar.gz` 和 `.sha256`，Release Notes 由 GitHub 自动生成；
@@ -104,7 +110,7 @@ make -j"$(nproc)"
 - 键盘窗口启动时位于底部任务栏上方，并自动读取 Plasma 面板厚度避免遮挡任务栏；
 - 按住顶部栏（拖动柄、标题、状态或空白处，不含按钮）可以拖动窗口。窗口位置会保存，下一次启动仍在原处；
 - 双击顶部栏，或使用托盘菜单“重新停靠到任务栏上方”，可以恢复默认停靠位置；
-- 顶部栏的“**固定**”按钮用于开启登录自启动，让键盘在下次登录时自动出现；
+- “固定”（登录自启动）和“退出”已从顶部栏移除，统一放在托盘右键菜单；顶部栏只保留主题、`½`、`全键` 和隐藏按钮；
 - 系统托盘图标位于任务栏中，左键切换显示/隐藏；
 - 如果希望从任务栏一键呼出，可在应用程序菜单里右键 **Neko OSK**，选择“**固定到任务栏**”（Pin to Taskbar）。再次点击该启动器会显示已经运行的实例。
 
@@ -115,21 +121,22 @@ make -j"$(nproc)"
 | 操作 | 说明 |
 |---|---|
 | 数字、字母、标点 | 单击输入。数字行左上角显示 Shift 符号（如 `1` 上的 `!`）。 |
-| `Shift` / `Ctrl` / `Alt` / `Win` | 单击粘滞到下个普通按键；再点一次取消。支持 `Ctrl+A`、`Shift+字母`、`Win+...` 等组合。`Win` 键只在完整键盘中出现，左右 Win 键都产生 Meta。 |
-| `Caps` | 大小写锁定，保持开启。Caps 与 Shift 同时开启时字母为小写。 |
+| `Shift` / `Ctrl` / `Alt` / `Win` | 单击粘滞到下个普通按键；再点一次取消。支持 `Ctrl+A`、`Shift+字母`、`Win+...` 等组合。紧凑键盘和完整键盘都提供 Win 键；完整键盘的左右 Win 都产生 Meta。 |
+| `Caps` | 直接切换系统 Caps Lock；字母大小写和 Caps 键激活状态与物理键盘同步。 |
+| `Num` / `ScrLk` | 仅完整键盘提供；直接切换系统 NumLock / Scroll Lock，激活状态跟随物理键盘 LED。 |
 | `Backspace` | 单击退格；按住约 0.4 秒后连续删除。 |
 | `中/英` | 通过 D-Bus 切换 fcitx5 的中文/英文状态；开启时按键变蓝。 |
-| 方向键 / Esc / Enter / Tab | 正常发送对应键码。 |
+| 方向键 / Esc / Enter / Tab | 正常发送对应键码；Esc 仅完整键盘提供。 |
 | `◐` | 切换浅色 / 深色玻璃主题并记住选择。 |
 | `½` / `1×` | 在 1/2 尺寸和默认大小之间切换；缩小后顶部栏按钮仍保持可点击尺寸。 |
 | `全键` | 在 64 键紧凑键盘和 105 键完整键盘之间切换。 |
-| `固定` | 开启/取消登录自启动（写入/删除 autostart 文件）。 |
 | `–` | 隐藏到系统托盘。 |
-| `×` | 退出程序（如果已固定，下次登录仍会启动）。 |
 | 按住顶部栏（按钮以外） | 拖动键盘到任意位置；位置会被记住，且限制在屏幕内、任务栏上方。 |
 | 双击顶部栏 | 重新停靠到任务栏上方。 |
 
 > `½` 只缩小键盘，顶部栏按钮仍保留默认大小以便点击；`全键` 与 `½` 可以同时开启，此时完整键盘会非常紧凑，键帽文字也会很小，建议完整键盘使用默认大小。
+
+> “固定”（登录自启动）、“重新停靠”和“退出”只在托盘右键菜单里；顶部栏没有“固定”和“退出”按钮，避免误触。物理 Shift 按下时软 Shift 会同步高亮并按物理状态切换字母大小写；软 Shift 本身仍是单次粘滞语义。
 
 **输入流程**：先点击目标程序的输入框，再点击软键盘按键。键盘不会获取焦点，因此可以连续点击并保持 fcitx5 候选窗可见。
 
@@ -149,10 +156,10 @@ make -j"$(nproc)"
 界面本身是静态玻璃材质，悬停、按下、主题切换等微动效按需触发重绘。
 最初版本在旧 CPU（i3-2350M、llvmpipe）上播放持续的液态光晕动画时，本进程 CPU 占用可达 240% 以上；最终版做了两项处理：
 
-- 默认不使用 Qt Quick 的 GPU 场景图，而是使用 **软件场景图**：内存从约 284 MB 降到约 130 MB（当前含完整键盘和尺寸模式约 140 MB），线程数从 18 降到 9，空闲 CPU 接近 0%；
+- 默认不使用 Qt Quick 的 GPU 场景图，而是使用 **软件场景图**：内存从约 284 MB 降到约 130 MB（当前含完整键盘、尺寸模式和物理键盘状态轮询约 150 MB），线程数从 18 降到 9，空闲 CPU 约 1%；
 - 默认关闭持续背景动画，只在交互时重绘。
 
-背景模糊由 KWin 的 Blur 特效完成，Qt 只负责提交透明窗口表面。
+默认的透玻璃由 QML 的半透明层、描边和高光完成，不使用 KWin 模糊；设置 `NEKO_OSK_ENABLE_BLUR=1` 时，背景模糊才由 KWin 的 Blur 特效完成。
 
 可选环境变量：
 
@@ -160,6 +167,9 @@ make -j"$(nproc)"
 # 强制本次启动的玻璃主题（不会被切换按钮覆盖保存）
 NEKO_OSK_THEME=dark ./neko-osk
 NEKO_OSK_THEME=light ./neko-osk
+
+# 可选：启用 KWin 磨砂背景模糊（默认关闭，关闭时背景文字更清楚）
+NEKO_OSK_ENABLE_BLUR=1 ./neko-osk
 
 # 开启背景色团缓慢漂移（默认关闭；软件渲染下会明显增加 CPU 占用）
 NEKO_OSK_AMBIENT_MOTION=1 ./neko-osk
@@ -177,15 +187,16 @@ protocols/
   relative-pointer-unstable-v1.xml  拖动所需的相对指针协议（MIT）
 src/
   main.cpp                      QApplication、单实例、软件场景图、装载 QML
-  appcontroller.{h,cpp}         窗口、LayerShell、拖动与位置、尺寸/布局模式、托盘、固定/自启动、主题
+  appcontroller.{h,cpp}         窗口、LayerShell、拖动与位置、尺寸/布局模式、托盘、固定/自启动、物理键盘状态桥接、主题
   keyinjector.{h,cpp}           通过 fake-input 发送 evdev 键事件
   imebridge.{h,cpp}             fcitx5 D-Bus 状态查询与切换
-  backgroundblur.{h,cpp}        ext_background_effect 真背景模糊
+  physicalkeyboard.{h,cpp}      物理键盘 Shift/Caps/Num/Scroll 状态读取
+  backgroundblur.{h,cpp}        可选的 ext_background_effect 背景模糊
   panelgeometry.{h,cpp}         从 Plasma 配置读取底部任务栏高度
   protocols/                    wayland-scanner 生成的协议绑定
-qml/
+  qml/
   Main.qml                      窗口、背景、紧凑/完整键盘布局、尺寸模式、输入状态
-  GlassKey.qml                  单个玻璃键帽（键帽内边距与字号随尺寸缩放）
+  GlassKey.qml                  单个玻璃键帽（内边距、字号和文字描边随尺寸缩放）
   HeaderButton.qml              顶部栏玻璃按钮
 assets/                         图标与色团贴图
 scripts/install.sh              用户级安装脚本
@@ -198,7 +209,8 @@ docs/                           预览图
 - **LayerShellQt**：`LayerTop` + 左上锚点 + 负排他区（`-1`），`KeyboardInteractivityNone`；窗口位置由 `AppController` 通过 layer-shell margins 管理；
 - **位置避让**：解析 `plasma-org.kde.plasma.desktop-appletsrc` 与 `plasmashellrc` 中的面板 `location` / `thickness`，底部任务栏高度 + 8 px 间距；
 - **拖动**：通过相对指针协议获取不受窗口移动影响的鼠标位移，直接提交 `wl_surface` 应用新的 margins，因此静态界面不需要为每个拖动帧重绘；位置、“停靠/手动”模式以及尺寸/键盘布局状态写入 QSettings；
-- **真实模糊**：直接绑定 `ext_background_effect_manager_v1`，为窗口表面提交 `wl_region` 模糊区域（圆角近似），并随窗口大小变化更新；
+- **可选真实模糊**：设置 `NEKO_OSK_ENABLE_BLUR=1` 时绑定 `ext_background_effect_manager_v1`，为窗口表面提交 `wl_region` 模糊区域；默认不启用，以便背景文字透过玻璃可见；
+- **物理键盘同步**：每 50 ms 读取 `/sys/class/leds` 中的 Caps/Num/Scroll LED 状态，并通过 XWayland/XKB 读取物理 Shift；软 Caps/Num/ScrLk 发送真实锁定键，Caps/Shift 标签随物理状态更新；
 - **按键注入**：独立 Wayland 连接；`authenticate` 后按 `Ctrl/Alt/Meta/Shift` 顺序按下修饰键，按下并释放键码，延迟 20 ms 释放修饰键，避免 Chromium 等应用忽略组合键；
 - **两套键盘布局**：紧凑布局为 5 行、每行 15 个单位；完整布局为 6 行、23 个单位，使用带 `x/y/w/h` 的按键模型，数字小键盘的 `+` 和 `Enter` 跨两行；
 - **尺寸切换**：1/2 模式重新计算窗口宽度、键宽/键高、间隙和字号，而不是做位图缩放；顶部栏保留默认可点击尺寸；
@@ -213,7 +225,9 @@ docs/                           预览图
 - `½` 模式保持顶部栏按钮为默认可点击大小；同时开启 `½` 与 `全键` 时完整键盘会非常紧凑、键帽文字很小，建议完整键盘使用默认大小。
 - 目前主要面向单屏 + 底部任务栏；多屏时会显示在主屏，面板高度只读取全局配置；任务栏不在底部时，键盘仍然贴在屏幕底边。
 - 只有 `Backspace` 支持按住连发，其他按键不连发。
-- 真实背景模糊依赖 KWin 的 Blur 特效与 `ext_background_effect_manager_v1`；如果被禁用或系统版本较旧，窗口仍为半透明但不会模糊。
+- 默认的透玻璃不启用 KWin 模糊（`ext_background_effect_v1` 只能开关模糊，不能由客户端设置模糊半径或折射着色器）；设置 `NEKO_OSK_ENABLE_BLUR=1` 可启用 KWin 磨砂背景模糊。真正的折射玻璃需要另配 KWin 合成器效果插件。
+- 物理 Shift 状态通过 XWayland/X11 XKB 读取；如果没有 XWayland，Caps/Num/Scroll 仍可通过 LED 同步，但 Shift 仅保留软键盘的粘滞高亮。
+- Caps/Num/Scroll 指示灯依赖系统 `/sys/class/leds`；没有对应 LED 时 Caps/Num 尝试回退到 XKB，ScrollLock 无法检测。
 - 拖动依赖 KWin 的 `zwp_relative_pointer_manager_v1`；如果该协议不可用，键盘仍能固定停靠和输入，但无法拖动。
 - 主题默认跟随系统调色板；首次之后由切换按钮保存。背景本身很暗而系统主题为浅色时，建议切换到深色玻璃。
 - “固定”写的是**当前可执行文件路径**的自启动项；安装后如果移动了可执行文件，请重新点一次“固定”。

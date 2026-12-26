@@ -43,6 +43,13 @@ void BackgroundBlur::initialize()
     }
     m_initialized = true;
 
+    // KWin's client blur protocol only exposes on/off, not a blur radius.
+    // The default is clear glass so background text remains visible through
+    // the translucent surface; KWin blur is opt-in for a frosted look.
+    if (qEnvironmentVariable("NEKO_OSK_ENABLE_BLUR") != QLatin1String("1")) {
+        return;
+    }
+
     auto *native = qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>();
     if (!native) {
         return;

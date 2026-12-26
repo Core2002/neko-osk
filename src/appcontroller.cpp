@@ -101,6 +101,8 @@ AppController::AppController(QObject *parent)
     }
 
     connect(&m_ime, &ImeBridge::stateChanged, this, &AppController::imeStateChanged);
+    connect(&m_physicalKeyboard, &PhysicalKeyboardState::stateChanged,
+            this, &AppController::keyboardStateChanged);
 
     m_panelTimer.setInterval(2000);
     connect(&m_panelTimer, &QTimer::timeout, this, &AppController::updatePanelInset);
